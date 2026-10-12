@@ -6,7 +6,7 @@
 |---|---|
 | Track | `EX-SCENE` |
 | Priority | `P0` |
-| Status | `TODO` |
+| Status | `VALIDATING` |
 | Owner | Đức |
 | Target milestone | `M2` |
 
@@ -67,14 +67,23 @@ Tách mock/fixture proof khỏi real model/artifact handoff proof.
 
 ## 11. Definition of Done
 
-- [ ] Stable command runs without manual path edits.
-- [ ] SUCCEEDED requires valid SceneIR checksum/refs.
-- [ ] Failure reports exact stage/retryability and preserves prior attempt provenance.
-- [ ] Focused tests, applicable handoff proof và evidence/limitations được ghi.
+- [x] Stable command runs without manual path edits.
+- [x] SUCCEEDED requires valid SceneIR checksum/refs.
+- [x] Failure reports exact stage/retryability and preserves prior attempt provenance.
+- [x] Focused tests, applicable handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Implemented worker boundary in `src/services/scene/worker.py`. The function and
+CLI accept a published `ReconstructionBundle` ref plus artifact root, run the
+deterministic EX-SCENE path, publish `SceneIR`, and return structured success or
+stage-bound `ExecutionError`.
+
+Evidence on 2026-10-11:
+
+- `python -m pytest --noconftest tests/test_scene/test_scene_rush_pipeline.py -q`: 10 passed.
+- Success requires a valid logical `SceneIR` checksum and a resolvable byte artifact ref.
+- Failure test verifies a bad bundle ref reports `ST-OBJECT-EXTRACT` and does not publish success.
 
 Expected evidence:
 

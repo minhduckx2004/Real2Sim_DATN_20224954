@@ -30,7 +30,7 @@ def scene_from_bundle(
             geometry_ref=bundle.canonical_geometry_ref,
         ),
         objects=objects,
-        provenance={"bundle_checksum": bundle.artifact_checksum, **provenance},
+        provenance={"job_id": bundle.job_id, "bundle_checksum": bundle.artifact_checksum, **provenance},
         scene_ir_checksum=_ZERO_CHECKSUM,
     )
     return with_scene_checksum(scene)

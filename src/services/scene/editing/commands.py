@@ -1,5 +1,6 @@
 """Backend SceneIR edit operations owned by EX-SCENE."""
 
+import math
 from dataclasses import dataclass
 
 from src.models.contracts.artifacts import ProductArtifactRef
@@ -53,6 +54,33 @@ def ignore_object(scene: SceneIR, object_id: str) -> SceneIR:
     review = {**target.provenance, "review": "IGNORED"}
     updated = target.model_copy(update={"active": False, "provenance": review}, deep=True)
     return _replace_object(scene, updated, "ignore")
+
+
+def merge_objects(scene: SceneIR, primary_id: str, secondary_id: str) -> SceneIR:
+    """Keep the primary object and mark the secondary as merged for audit/recovery."""
+    if primary_id == secondary_id:
+        raise ValueError("cannot merge an object into itself")
+    primary = _find_object(scene, primary_id)
+    secondary = _find_object(scene, secondary_id)
+    merged_ids = primary.provenance.get("merged_object_ids", [])
+    if not isinstance(merged_ids, list):
+        merged_ids = []
+    primary_provenance = {
+        **primary.provenance,
+        "merged_object_ids": [*merged_ids, secondary_id],
+        "merge_note": "secondary object disabled; geometry artifacts are not rewritten",
+    }
+    secondary_provenance = {**secondary.provenance, "review": "MERGED", "merged_into": primary_id}
+    updated_primary = primary.model_copy(update={"active": True, "provenance": primary_provenance}, deep=True)
+    updated_secondary = secondary.model_copy(update={"active": False, "provenance": secondary_provenance}, deep=True)
+    return _replace_objects(
+        scene,
+        [
+            updated_primary if item.id == primary_id else updated_secondary if item.id == secondary_id else item
+            for item in scene.objects
+        ],
+        "merge",
+    )
 
 
 def delete_object(scene: SceneIR, object_id: str) -> SceneIR:
@@ -130,8 +158,18 @@ def add_primitive_object(scene: SceneIR, command: "PrimitiveObjectCommand") -> S
     """Add a user-defined primitive object with explicit metric dimensions."""
     if command.object_id in {item.id for item in scene.objects}:
         raise ValueError(f"duplicate SceneObject.id in SceneIR: {command.object_id}")
+    _require_dimensions(command.dimensions_xyz_m)
     added = _primitive_object(command)
     return _replace_objects(scene, [*scene.objects, added], "add_primitive")
+
+
+def add_asset_object(scene: SceneIR, command: "AssetObjectCommand") -> SceneIR:
+    """Add a catalog asset with an immutable asset ref and explicit metric size."""
+    if command.object_id in {item.id for item in scene.objects}:
+        raise ValueError(f"duplicate SceneObject.id in SceneIR: {command.object_id}")
+    _require_dimensions(command.size_xyz_m)
+    added = _asset_object(command)
+    return _replace_objects(scene, [*scene.objects, added], "add_asset")
 
 
 def _find_object(scene: SceneIR, object_id: str) -> SceneObject:
@@ -153,9 +191,10 @@ def _replace_objects(scene: SceneIR, objects: list[SceneObject], operation: str)
 
 
 def _primitive_object(command: "PrimitiveObjectCommand") -> SceneObject:
+    name = _require_name(command.name)
     return SceneObject(
         id=command.object_id,
-        name=command.name,
+        name=name,
         state=SceneObjectState.CONFIRMED,
         origin=SceneObjectOrigin.USER_ADDED,
         active=True,
@@ -170,6 +209,37 @@ def _primitive_object(command: "PrimitiveObjectCommand") -> SceneObject:
     )
 
 
+def _asset_object(command: "AssetObjectCommand") -> SceneObject:
+    name = _require_name(command.name)
+    return SceneObject(
+        id=command.object_id,
+        name=name,
+        state=SceneObjectState.CONFIRMED,
+        origin=SceneObjectOrigin.USER_ADDED,
+        active=True,
+        local_frame=command.object_id,
+        transform=command.transform,
+        geometry_ref=command.geometry_ref,
+        asset_ref=command.asset_ref,
+        primitive_dimensions_xyz_m=command.size_xyz_m,
+        semantic_class=command.semantic_class,
+        physics=command.physics,
+        provenance={"origin": "user_added", "operation": "add_asset", **(command.provenance or {})},
+    )
+
+
+def _require_name(name: str) -> str:
+    stripped = name.strip()
+    if not stripped:
+        raise ValueError("object name cannot be empty")
+    return stripped
+
+
+def _require_dimensions(dimensions_xyz_m: tuple[float, float, float]) -> None:
+    if len(dimensions_xyz_m) != 3 or any(not math.isfinite(value) or value <= 0 for value in dimensions_xyz_m):
+        raise ValueError("object dimensions must be positive finite meters")
+
+
 @dataclass(frozen=True)
 class PrimitiveObjectCommand:
     """Command object keeps add_primitive_object within the parameter budget."""
@@ -180,6 +250,21 @@ class PrimitiveObjectCommand:
     geometry_ref: ProductArtifactRef
     dimensions_xyz_m: tuple[float, float, float]
     asset_ref: ProductArtifactRef | None = None
+    semantic_class: str | None = None
+    physics: ObjectPhysics | None = None
+    provenance: dict | None = None
+
+
+@dataclass(frozen=True)
+class AssetObjectCommand:
+    """Command for adding a user-selected asset with explicit metric sizing."""
+
+    object_id: str
+    name: str
+    transform: Transform
+    geometry_ref: ProductArtifactRef
+    asset_ref: ProductArtifactRef
+    size_xyz_m: tuple[float, float, float]
     semantic_class: str | None = None
     physics: ObjectPhysics | None = None
     provenance: dict | None = None

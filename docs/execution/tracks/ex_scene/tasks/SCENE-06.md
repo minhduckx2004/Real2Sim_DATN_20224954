@@ -6,7 +6,7 @@
 |---|---|
 | Track | `EX-SCENE` |
 | Priority | `P0` |
-| Status | `TODO` |
+| Status | `VALIDATING` |
 | Owner | Đức |
 | Target milestone | `M2` |
 
@@ -89,14 +89,23 @@ Tách mock/fixture proof khỏi real model/artifact handoff proof.
 
 ## 11. Definition of Done
 
-- [ ] Environment and independent object bindings exist.
-- [ ] Confirmed reconstructed object can be removed from active geometry/physics path.
-- [ ] Bindings preserve source provenance and feed SCENE-07/09.
-- [ ] Focused tests, applicable handoff proof và evidence/limitations được ghi.
+- [x] Environment and independent object bindings exist.
+- [x] Confirmed reconstructed object can be removed from active geometry/physics path.
+- [x] Bindings preserve source provenance and feed SCENE-07/09.
+- [x] Focused tests, applicable handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Implemented fixture-first decomposition in `src/services/scene/decomposition/`.
+`DecompositionResult` separates environment geometry/visual refs from object
+bindings, and each binding preserves source candidate provenance for SceneObject
+publication.
+
+Evidence on 2026-10-11:
+
+- `python -m pytest --noconftest tests/test_scene/test_scene_rush_pipeline.py -q`: 10 passed.
+- `python -m pytest --noconftest tests/test_scene/test_editing_v2.py -q`: covered delete/restore/duplicate behavior for active simulation path.
+- Real per-object 3DGS/mesh split quality remains external runtime evidence, not claimed by fixture proof.
 
 Expected evidence:
 

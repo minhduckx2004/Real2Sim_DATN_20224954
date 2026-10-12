@@ -310,6 +310,39 @@ async def test_object_actions_publish_new_revisions(client) -> None:
 
 
 @pytest.mark.asyncio
+async def test_object_merge_publishes_revision_and_audit_metadata(client) -> None:
+    body = await _scene(client)
+    primary_id = body["scene"]["objects"][0]["id"]
+    secondary_id = body["scene"]["objects"][1]["id"]
+
+    merged = await client.post(
+        f"{_JOB}/scene/objects/{primary_id}/merge",
+        json={"expected_scene_revision": "rev-001", "target_object_id": secondary_id},
+    )
+
+    assert merged.status_code == 201, merged.text
+    scene = merged.json()["scene"]
+    primary = next(o for o in scene["objects"] if o["id"] == primary_id)
+    secondary = next(o for o in scene["objects"] if o["id"] == secondary_id)
+    assert primary["provenance"]["merged_object_ids"] == [secondary_id]
+    assert secondary["active"] is False
+    assert secondary["provenance"]["review"] == "MERGED"
+    assert secondary["provenance"]["merged_into"] == primary_id
+
+
+@pytest.mark.asyncio
+async def test_object_merge_requires_target(client) -> None:
+    body = await _scene(client)
+    object_id = body["scene"]["objects"][0]["id"]
+
+    missing_target = await client.post(
+        f"{_JOB}/scene/objects/{object_id}/merge", json={"expected_scene_revision": "rev-001"}
+    )
+
+    assert missing_target.status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_object_action_rejects_stale_revision_unknown_object_and_action(client) -> None:
     body = await _scene(client)
     object_id = body["scene"]["objects"][0]["id"]

@@ -6,7 +6,7 @@
 |---|---|
 | Track | `EX-SCENE` |
 | Priority | `P0` |
-| Status | `TODO` |
+| Status | `VALIDATING` |
 | Owner | Đức |
 | Target milestone | `M2` |
 
@@ -69,14 +69,33 @@ Tách mock/fixture proof khỏi real model/artifact handoff proof.
 
 ## 11. Definition of Done
 
-- [ ] Every required operation has deterministic validation and audit metadata.
-- [ ] At least one missing/grouping correction case completes.
-- [ ] PRODUCT can invoke operations without importing scene internals.
-- [ ] Focused tests, applicable handoff proof và evidence/limitations được ghi.
+- [x] Every required operation has deterministic validation and audit metadata.
+- [x] At least one missing/grouping correction case completes.
+- [x] PRODUCT can invoke operations without importing scene internals.
+- [x] Focused tests, applicable handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Implementation evidence:
+
+- SceneIR edit layer now supports object `merge`: primary object remains active, secondary object is disabled with `review=MERGED` and `merged_into` provenance. Geometry/Gaussian artifacts are not rewritten.
+- Product orchestration action accepts `merge` with `target_object_id`; API request schema includes `target_object_id`.
+- Tests added for domain merge, invalid self-merge and orchestration invocation.
+- Candidate operations now support `create_missing_candidate`, `reassign_masks`, `mark_needs_correction` and `unresolved_candidates`.
+- Missing/grouping correction is covered by a focused test moving a mask from a correction candidate into a human-created missing candidate.
+
+Evidence:
+
+- `python -m pytest --noconftest tests/test_scene/test_editing_review.py -q`: 6 passed.
+- `python -m pytest --noconftest tests/test_scene/test_scene_rush_pipeline.py -q`: 10 passed.
+- `python -m pytest --noconftest tests/test_scene -q`: 42 passed.
+- `python -m ruff check src/ tests/`: pass.
+- `python -m ruff format --check src/ tests/`: pass.
+- `python -m pytest --noconftest tests/test_api/test_scene_routes.py -q`: blocked on Windows before route tests by `ModuleNotFoundError: No module named 'fcntl'` from `src/services/orchestration/jobs/workspace.py`.
+
+Remaining external proof:
+
+- API route verification on a POSIX-compatible environment or after the `fcntl` platform gap is fixed.
 
 Expected evidence:
 

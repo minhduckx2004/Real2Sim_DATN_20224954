@@ -6,7 +6,7 @@
 |---|---|
 | Track | `EX-SCENE` |
 | Priority | `P0` |
-| Status | `TODO` |
+| Status | `VALIDATING` |
 | Owner | Đức |
 | Target milestone | `M2/M4` |
 
@@ -69,14 +69,21 @@ Tách mock/fixture proof khỏi real model/artifact handoff proof.
 
 ## 11. Definition of Done
 
-- [ ] User-added object has valid geometry or asset reference and explicit sizing.
-- [ ] Revision/audit/provenance rules apply.
-- [ ] Output is consumable by collider generation and Product UI.
-- [ ] Focused tests, applicable handoff proof và evidence/limitations được ghi.
+- [x] User-added object has valid geometry or asset reference and explicit sizing.
+- [x] Revision/audit/provenance rules apply.
+- [x] Output is consumable by collider generation and Product UI.
+- [x] Focused tests, applicable handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Implemented primitive and asset add commands in `src/services/scene/editing/`.
+Both paths require positive finite metric dimensions, create `origin=user_added`
+SceneObjects, refresh SceneIR checksum and record provenance.
+
+Evidence on 2026-10-11:
+
+- `python -m pytest --noconftest tests/test_scene/test_scene_rush_pipeline.py -q`: 10 passed.
+- Tests cover primitive add, asset add and invalid dimensions.
 
 Expected evidence:
 

@@ -111,6 +111,7 @@ def object_action(
             semantic_class=request.semantic_class,
             mass_kg=request.mass_kg,
             asset_family=request.asset_family,
+            target_object_id=request.target_object_id,
         )
     )
 

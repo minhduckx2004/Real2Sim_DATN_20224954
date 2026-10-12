@@ -13,16 +13,26 @@ from src.services.scene.association.baseline import associate_masks
 from src.services.scene.bundle_consumer import load_reconstruction_bundle
 from src.services.scene.candidates.builder import build_candidates
 from src.services.scene.candidates.models import CandidateObject, CandidateState
-from src.services.scene.candidates.operations import confirm_candidate, ignore_candidate, rename_candidate
+from src.services.scene.candidates.operations import (
+    confirm_candidate,
+    create_missing_candidate,
+    ignore_candidate,
+    reassign_masks,
+    rename_candidate,
+    unresolved_candidates,
+)
 from src.services.scene.decomposition.baseline import decompose_scene
 from src.services.scene.editing.commands import (
+    AssetObjectCommand,
     PrimitiveObjectCommand,
+    add_asset_object,
     add_primitive_object,
     move_object,
     set_object_active,
 )
 from src.services.scene.extraction.deterministic import extract_fixture_masks
 from src.services.scene.publisher import build_scene_ir
+from src.services.scene.worker import main as scene_worker_main
 from src.services.scene.worker import run_fixture_scene_worker
 
 FIXTURES = Path(__file__).parents[2] / "fixtures"
@@ -77,6 +87,7 @@ def test_fixture_extraction_association_and_candidate_state(tmp_path: Path) -> N
 
     assert mask_set.model_version == "real2sim.fixture-extractor.v1"
     assert groups[0].candidate_id == "candidate-fixture-object-001"
+    assert groups[0].provenance["camera_pose_uris"] == [view.bundle.camera_pose_refs[0].artifact_uri]
     assert candidates[0].state == CandidateState.UNREVIEWED
     assert candidates[0].geometry_ref == view.bundle.canonical_geometry_ref
 
@@ -111,6 +122,45 @@ def test_candidate_operations_are_auditable() -> None:
         confirm_candidate(ignore_candidate(candidate, "tester")[0], "tester")
 
 
+def test_candidate_create_missing_and_reassign_are_auditable() -> None:
+    """Manual correction can create a missing object and move masks between candidates."""
+    reference = ArtifactRef(
+        artifact_type="ObjectGeometry",
+        schema_version="1.0",
+        artifact_uri="artifact://jobs/job-fixture-001/scene/object.ply",
+        artifact_checksum="sha256:" + "1" * 64,
+        data_class="derived",
+        producer_stage="ST-SCENE-DECOMPOSE",
+        job_id="job-fixture-001",
+    )
+    source = CandidateObject(
+        candidate_id="candidate-source",
+        name="Source",
+        state=CandidateState.NEEDS_CORRECTION,
+        mask_ids=("mask-001", "mask-002"),
+        geometry_ref=reference,
+        provenance={},
+    )
+    missing, create_event = create_missing_candidate(
+        "candidate-missing",
+        "Missing Box",
+        ("mask-003",),
+        reference,
+        "tester",
+        {"reason": "missed_by_model"},
+    )
+    source, missing, reassign_event = reassign_masks(source, missing, ("mask-002",), "tester")
+
+    assert missing.state == CandidateState.CONFIRMED
+    assert missing.mask_ids == ("mask-003", "mask-002")
+    assert source.mask_ids == ("mask-001",)
+    assert create_event.operation == "create_missing"
+    assert reassign_event.operation == "reassign"
+    assert unresolved_candidates((source, missing)) == (source,)
+    with pytest.raises(ValueError, match="empty"):
+        reassign_masks(source, missing, ("mask-001",), "tester")
+
+
 def test_scene_worker_outputs_valid_scene_ir(tmp_path: Path) -> None:
     """Worker boundary creates checksummed SceneIR from a bundle ref."""
     reference, resolver = _stage_bundle(tmp_path)
@@ -118,8 +168,48 @@ def test_scene_worker_outputs_valid_scene_ir(tmp_path: Path) -> None:
 
     assert result.status == "SUCCEEDED"
     assert result.scene_ir is not None
+    assert result.scene_ir_ref is not None
     assert result.scene_ir.objects[0].state == "CONFIRMED"
+    assert resolver.require(result.scene_ir_ref).is_file()
+    assert result.stage_artifacts[0].stage_id == "ST-SCENE-DECOMPOSE"
     verify_content_checksum(result.scene_ir, "scene_ir_checksum")
+
+
+def test_scene_worker_cli_outputs_published_ref(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """CLI smoke uses stable bundle ref arguments and prints structured result JSON."""
+    reference, _ = _stage_bundle(tmp_path)
+
+    exit_code = scene_worker_main(
+        [
+            "--artifact-root",
+            str(tmp_path),
+            "--bundle-uri",
+            reference.artifact_uri,
+            "--bundle-checksum",
+            reference.artifact_checksum,
+            "--job-id",
+            "job-fixture-001",
+        ]
+    )
+    payload = json.loads(capsys.readouterr().out)
+
+    assert exit_code == 0
+    assert payload["status"] == "SUCCEEDED"
+    assert payload["scene_ir_ref"]["artifact_type"] == "SceneIR"
+
+
+def test_scene_worker_failure_reports_exact_stage(tmp_path: Path) -> None:
+    """Failed bundle consumption reports object extraction instead of publishing success."""
+    reference, resolver = _stage_bundle(tmp_path)
+    bad_reference = reference.model_copy(update={"artifact_checksum": "sha256:" + "0" * 64})
+
+    result = run_fixture_scene_worker(bad_reference, resolver)
+
+    assert result.status == "FAILED"
+    assert result.error is not None
+    assert result.error.stage_id == "ST-OBJECT-EXTRACT"
+    assert result.scene_ir_ref is None
+    assert result.stage_artifacts[0].status == "FAILED"
 
 
 def test_scene_edit_move_delete_and_add_primitive(tmp_path: Path) -> None:
@@ -151,7 +241,69 @@ def test_scene_edit_move_delete_and_add_primitive(tmp_path: Path) -> None:
     assert deleted.objects[0].active is False
     assert added.objects[-1].origin == "user_added"
     assert added.objects[-1].primitive_dimensions_xyz_m == (0.5, 0.5, 0.5)
+    reloaded = type(added).model_validate_json(added.model_dump_json())
+    assert reloaded.objects[-1].transform == added.objects[-1].transform
     verify_content_checksum(added, "scene_ir_checksum")
+
+
+def test_scene_edit_add_asset_object(tmp_path: Path) -> None:
+    """User-added asset path keeps an asset ref and explicit metric size."""
+    scene = _scene_from_fixture(tmp_path)
+    command = AssetObjectCommand(
+        object_id="object-user-asset-001",
+        name="Catalog Pallet",
+        transform=Transform(
+            parent_frame="world",
+            local_frame="object-user-asset-001",
+            translation_xyz=(0.0, 2.0, 0.0),
+            rotation_quaternion_xyzw=(0.0, 0.0, 0.0, 1.0),
+        ),
+        geometry_ref=scene.environment.geometry_ref,
+        asset_ref=scene.environment.geometry_ref,
+        size_xyz_m=(1.2, 0.8, 0.6),
+    )
+    added = add_asset_object(scene, command)
+
+    target = added.objects[-1]
+    assert target.origin == "user_added"
+    assert target.asset_ref == scene.environment.geometry_ref
+    assert target.primitive_dimensions_xyz_m == (1.2, 0.8, 0.6)
+    assert added.provenance["last_scene_operation"] == "add_asset"
+    verify_content_checksum(added, "scene_ir_checksum")
+
+
+def test_scene_edit_rejects_invalid_user_object_dimensions(tmp_path: Path) -> None:
+    """Primitive and asset additions reject unspecified positive metric size."""
+    scene = _scene_from_fixture(tmp_path)
+    transform = Transform(
+        parent_frame="world",
+        local_frame="object-user-bad-001",
+        translation_xyz=(0.0, 0.0, 0.0),
+        rotation_quaternion_xyzw=(0.0, 0.0, 0.0, 1.0),
+    )
+    with pytest.raises(ValueError, match="dimensions"):
+        add_primitive_object(
+            scene,
+            PrimitiveObjectCommand(
+                object_id="object-user-bad-001",
+                name="Bad Box",
+                transform=transform,
+                geometry_ref=scene.environment.geometry_ref,
+                dimensions_xyz_m=(0.0, 1.0, 1.0),
+            ),
+        )
+    with pytest.raises(ValueError, match="dimensions"):
+        add_asset_object(
+            scene,
+            AssetObjectCommand(
+                object_id="object-user-bad-002",
+                name="Bad Asset",
+                transform=transform.model_copy(update={"local_frame": "object-user-bad-002"}),
+                geometry_ref=scene.environment.geometry_ref,
+                asset_ref=scene.environment.geometry_ref,
+                size_xyz_m=(1.0, -1.0, 1.0),
+            ),
+        )
 
 
 def test_invalid_scene_edit_is_rejected(tmp_path: Path) -> None:

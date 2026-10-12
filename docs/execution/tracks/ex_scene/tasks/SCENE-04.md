@@ -6,7 +6,7 @@
 |---|---|
 | Track | `EX-SCENE` |
 | Priority | `P0` |
-| Status | `TODO` |
+| Status | `VALIDATING` |
 | Owner | Đức |
 | Target milestone | `M1/M2` |
 
@@ -69,14 +69,22 @@ Tách mock/fixture proof khỏi real model/artifact handoff proof.
 
 ## 11. Definition of Done
 
-- [ ] All four states represented with explicit transition rules.
-- [ ] IDs stable within scene revision and unique.
-- [ ] Unresolved candidates can be detected without confusing CandidatePackage review.
-- [ ] Focused tests, applicable handoff proof và evidence/limitations được ghi.
+- [x] All four states represented with explicit transition rules.
+- [x] IDs stable within scene revision and unique.
+- [x] Unresolved candidates can be detected without confusing CandidatePackage review.
+- [x] Focused tests, applicable handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Implemented candidate domain model and operations in `src/services/scene/candidates/`.
+`UNREVIEWED`, `CONFIRMED`, `IGNORED` and `NEEDS_CORRECTION` are represented,
+duplicate IDs are rejected during build, and `unresolved_candidates()` exposes
+records that still block decomposition.
+
+Evidence on 2026-10-11:
+
+- `python -m pytest --noconftest tests/test_scene/test_scene_rush_pipeline.py -q`: 10 passed.
+- `python -m pytest --noconftest tests/test_scene -q`: 42 passed.
 
 Expected evidence:
 

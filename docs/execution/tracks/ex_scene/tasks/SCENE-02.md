@@ -6,7 +6,7 @@
 |---|---|
 | Track | `EX-SCENE` |
 | Priority | `P0` |
-| Status | `TODO` |
+| Status | `VALIDATING` |
 | Owner | Đức |
 | Target milestone | `M1/M2` |
 
@@ -68,14 +68,22 @@ Tách mock/fixture proof khỏi real model/artifact handoff proof.
 
 ## 11. Definition of Done
 
-- [ ] Masks are not stored as untracked image files only.
-- [ ] Every mask binds source frame/config/model provenance.
-- [ ] Output can feed SCENE-03 deterministically.
-- [ ] Focused tests, applicable handoff proof và evidence/limitations được ghi.
+- [x] Masks are not stored as untracked image files only.
+- [x] Every mask binds source frame/config/model provenance.
+- [x] Output can feed SCENE-03 deterministically.
+- [x] Focused tests, applicable handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Implemented deterministic fixture extractor in `src/services/scene/extraction/`.
+The output is metadata-only (`MaskSet`/`MaskObservation`) and records source
+frame URI, config checksum, model version and deterministic provenance.
+
+Evidence on 2026-10-11:
+
+- `python -m pytest --noconftest tests/test_scene/test_scene_rush_pipeline.py -q`: 10 passed.
+- `python -m pytest --noconftest tests/test_scene -q`: 42 passed.
+- Real SAM2 GPU smoke is still not claimed; fixture extractor is the local deterministic path.
 
 Expected evidence:
 

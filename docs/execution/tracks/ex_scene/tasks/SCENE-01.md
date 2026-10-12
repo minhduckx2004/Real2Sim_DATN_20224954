@@ -74,10 +74,10 @@ Tách mock/fixture proof khỏi real model/artifact handoff proof.
 
 ## 11. Definition of Done
 
-- [ ] Fixture bundle is consumed directly.
-- [ ] Invalid/unresolved bundle fails before scene processing.
+- [x] Fixture bundle is consumed directly.
+- [x] Invalid/unresolved bundle fails before scene processing.
 - [ ] Same consumer accepts real bundle without manual conversion.
-- [ ] Focused tests, applicable handoff proof và evidence/limitations được ghi.
+- [x] Focused tests, applicable handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
 
@@ -94,3 +94,10 @@ Expected evidence:
 - Fixture and real bundle checksums.
 - Consumer test output.
 - Representative contract failure.
+
+2026-10-07 validation on `codex/ex-scene-continue`:
+
+- `python -m pytest --noconftest tests/test_scene/test_bundle_consumer.py -q`: 6 passed.
+- `python -m pytest --noconftest tests/test_scene -q`: 37 passed.
+- `uv` is not available on this Windows environment, so evidence was rerun with `python -m pytest`.
+- Real REC bundle proof is still missing; status remains `VALIDATING`, not complete.

@@ -29,15 +29,16 @@ from src.services.scene.editing.commands import (
     delete_object,
     duplicate_object,
     ignore_object,
+    merge_objects,
     rename_object,
     restore_object,
     set_object_active,
     set_object_semantics,
 )
 
-ObjectAction = Literal["confirm", "ignore", "hide", "delete", "rename", "restore", "duplicate", "label"]
+ObjectAction = Literal["confirm", "ignore", "hide", "delete", "rename", "restore", "duplicate", "label", "merge"]
 OBJECT_ACTIONS: frozenset[str] = frozenset(
-    {"confirm", "ignore", "hide", "delete", "rename", "restore", "duplicate", "label"}
+    {"confirm", "ignore", "hide", "delete", "rename", "restore", "duplicate", "label", "merge"}
 )
 #: Bản sao đặt lệch sang bên để không trùng khít vật gốc.
 _DUPLICATE_OFFSET_M = (0.5, 0.0, 0.0)
@@ -64,6 +65,7 @@ def apply_object_action(
     semantic_class: str | None = None,
     mass_kg: float | None = None,
     asset_family: str | None = None,
+    target_object_id: str | None = None,
 ) -> SceneEditResult:
     """Một thao tác trên một vật, publish revision kế tiếp.
 
@@ -93,6 +95,12 @@ def apply_object_action(
                 physics_for(semantic_class, object_volume_m3(target), mass_kg, asset_family) if semantic_class else None
             )
             updated = set_object_semantics(scene, object_id, semantic_class, physics)
+        elif action == "merge":
+            if target_object_id is None:
+                raise SceneEditRejectedError("merge cần target_object_id")
+            if target_object_id not in {item.id for item in scene.objects}:
+                raise SceneObjectNotFoundError(f"object {target_object_id} không tồn tại trong revision")
+            updated = merge_objects(scene, object_id, target_object_id)
         elif action == "rename":
             updated = rename_object(scene, object_id, name or "")
         else:

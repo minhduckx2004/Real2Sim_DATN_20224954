@@ -6,7 +6,7 @@
 |---|---|
 | Track | `EX-SCENE` |
 | Priority | `P0` |
-| Status | `TODO` |
+| Status | `VALIDATING` |
 | Owner | Đức |
 | Target milestone | `M1/M2` |
 
@@ -70,14 +70,22 @@ Tách mock/fixture proof khỏi real model/artifact handoff proof.
 
 ## 11. Definition of Done
 
-- [ ] One canonical transform controls all representations.
-- [ ] Required rename/provenance/revision semantics are contract-backed, not fixture-inferred.
-- [ ] Objects validate for both reconstructed and allowed user-added origins.
-- [ ] Focused tests, applicable handoff proof và evidence/limitations được ghi.
+- [x] One canonical transform controls all representations.
+- [x] Required rename/provenance/revision semantics are contract-backed, not fixture-inferred.
+- [x] Objects validate for both reconstructed and allowed user-added origins.
+- [x] Focused tests, applicable handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Implemented through canonical `SceneObject` contract plus EX-SCENE builders and
+editing commands. Reconstructed objects, primitive user-added objects and
+asset-backed user-added objects validate with one `Transform` and local collider
+parenting.
+
+Evidence on 2026-10-11:
+
+- `python -m pytest --noconftest tests/test_contracts/test_scene.py tests/test_scene -q`: 60 passed.
+- `python -m pytest --noconftest tests/test_scene -q`: 42 passed.
 
 Expected evidence:
 

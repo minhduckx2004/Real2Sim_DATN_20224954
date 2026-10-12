@@ -6,7 +6,7 @@
 |---|---|
 | Track | `EX-SCENE` |
 | Priority | `P0` |
-| Status | `TODO` |
+| Status | `VALIDATING` |
 | Owner | Đức |
 | Target milestone | `M2/M4` |
 
@@ -67,14 +67,23 @@ Tách mock/fixture proof khỏi real model/artifact handoff proof.
 
 ## 11. Definition of Done
 
-- [ ] Visual/geometry/collider share canonical transform after save/reload.
-- [ ] Delete removes geometry/collider from active simulation and handles visual limitation explicitly.
-- [ ] Edit never inherits old approval/validation.
-- [ ] Focused tests, applicable handoff proof và evidence/limitations được ghi.
+- [x] Visual/geometry/collider share canonical transform after save/reload.
+- [x] Delete removes geometry/collider from active simulation and handles visual limitation explicitly.
+- [x] Edit never inherits old approval/validation.
+- [x] Focused tests, applicable handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Implemented SceneIR edit commands in `src/services/scene/editing/`: move/rotate
+through canonical transform replacement, rename, hide/show, delete/restore,
+duplicate, merge and semantic/physics labeling. Each edit refreshes
+`scene_ir_checksum` and records `invalidates_validation`.
+
+Evidence on 2026-10-11:
+
+- `python -m pytest --noconftest tests/test_scene/test_editing_v2.py -q`: covered delete/restore/duplicate/label.
+- `python -m pytest --noconftest tests/test_scene/test_scene_rush_pipeline.py -q`: covered move/delete/add and JSON roundtrip transform consistency.
+- Visual hole filling after object removal remains out of P0 fixture proof.
 
 Expected evidence:
 

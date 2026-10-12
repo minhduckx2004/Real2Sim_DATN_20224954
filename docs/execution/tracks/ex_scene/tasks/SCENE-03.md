@@ -6,7 +6,7 @@
 |---|---|
 | Track | `EX-SCENE` |
 | Priority | `P0` |
-| Status | `TODO` |
+| Status | `VALIDATING` |
 | Owner | Đức |
 | Target milestone | `M1/M2` |
 
@@ -87,14 +87,22 @@ Tách mock/fixture proof khỏi real model/artifact handoff proof.
 
 ## 11. Definition of Done
 
-- [ ] Repeated run on same fixture produces same grouping/IDs.
-- [ ] Each group traces to masks, poses and geometry selections.
-- [ ] Baseline produces input accepted by SCENE-04.
-- [ ] Focused tests, applicable handoff proof và evidence/limitations được ghi.
+- [x] Repeated run on same fixture produces same grouping/IDs.
+- [x] Each group traces to masks, poses and geometry selections.
+- [x] Baseline produces input accepted by SCENE-04.
+- [x] Focused tests, applicable handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Implemented deterministic association baseline in `src/services/scene/association/`.
+Candidate groups bind mask IDs, source frame IDs, canonical geometry ref and camera
+pose URIs in provenance.
+
+Evidence on 2026-10-11:
+
+- `python -m pytest --noconftest tests/test_scene/test_scene_rush_pipeline.py -q`: 10 passed.
+- `python -m pytest --noconftest tests/test_scene -q`: 42 passed.
+- R2G/SAMPro3D projection quality is not claimed here; this is fixture baseline proof.
 
 Expected evidence:
 

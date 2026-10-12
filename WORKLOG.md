@@ -535,14 +535,14 @@
 ### 3. Đức (`EX-SCENE` — Scene/Object)
 | Member | Task | Status | Output | Time |
 |--------|------|--------|--------|------|
-| Đức | [Mô tả task] | [Chưa cập nhật] | [Link/kết quả có bằng chứng] | [Giờ thực tế] |
+| Đức | Validate SCENE-01 và bổ sung merge cho SCENE-05 trên branch `codex/ex-scene-continue`. | In progress | SCENE-01 fixture consumer vẫn `VALIDATING`: `tests/test_scene/test_bundle_consumer.py` 6 passed, `tests/test_scene` 37 passed; chưa có real REC bundle proof. SCENE-05 thêm `merge` ở edit domain/orchestration/API schema; secondary object inactive với `review=MERGED`, `merged_into`; ruff check/format pass. API route suite bị chặn trên Windows bởi `ModuleNotFoundError: fcntl` từ `jobs/workspace.py`. | Chưa ghi nhận |
 
 ### 4. Nguyễn Thọ Đạt (`EX-SIM` — Simulation/Evaluation)
 | Member | Task | Status | Output | Time |
 |--------|------|--------|--------|------|
 | Nguyễn Thọ Đạt | [Mô tả task] | [Chưa cập nhật] | [Link/kết quả có bằng chứng] | [Giờ thực tế] |
 
-**Tổng kết ngày:** [Kết quả chính / blocker nếu có]
+**Tổng kết ngày:** EX-SCENE có thêm thao tác merge kiểm chứng ở domain/orchestration; blocker còn lại là real REC bundle proof cho SCENE-01 và API tests cần môi trường hỗ trợ `fcntl`.
 
 ---
 

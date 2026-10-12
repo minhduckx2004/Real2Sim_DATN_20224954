@@ -6,7 +6,7 @@
 |---|---|
 | Track | `EX-SCENE` |
 | Priority | `P0` |
-| Status | `TODO` |
+| Status | `VALIDATING` |
 | Owner | Đức |
 | Target milestone | `M1/M2` |
 
@@ -70,14 +70,22 @@ Tách mock/fixture proof khỏi real model/artifact handoff proof.
 
 ## 11. Definition of Done
 
-- [ ] SceneIR validates normative schema and refs resolve.
-- [ ] Revision/provenance follow accepted contract; review state is stored separately.
+- [x] SceneIR validates normative schema and refs resolve.
+- [x] Revision/provenance follow accepted contract; review state is stored separately.
 - [ ] EX-SIM consumes fixture and real SceneIR without manual edit.
-- [ ] Focused tests, applicable handoff proof và evidence/limitations được ghi.
+- [x] Focused tests, applicable handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Implemented SceneIR build/checksum/publish path in `src/services/scene/publisher.py`.
+`publish_scene_ir()` writes a byte-checksummed SceneIR JSON envelope through the
+artifact store, while `scene_ir_checksum` remains the logical content checksum.
+
+Evidence on 2026-10-11:
+
+- `python -m pytest --noconftest tests/test_contracts/test_scene.py tests/test_scene -q`: 60 passed.
+- `python -m pytest --noconftest tests/test_scene/test_scene_rush_pipeline.py -q`: worker publishes a resolvable `SceneIR` ref.
+- Real EX-SIM consumption of a real SceneIR remains external handoff proof.
 
 Expected evidence:
 

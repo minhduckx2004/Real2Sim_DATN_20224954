@@ -191,11 +191,12 @@ class ApiErrorResponse(ApiModel):
 
 
 class ObjectActionRequest(ApiModel):
-    """Body cho các object action: confirm/ignore/hide/delete/rename (PRODUCT-07)."""
+    """Body cho các object action: confirm/ignore/hide/delete/rename/merge (PRODUCT-07)."""
 
     expected_scene_revision: Identifier
     active: bool | None = None
     name: str | None = None
+    target_object_id: Identifier | None = None
     # action = label (ADR 0007): nhãn lớp; khối lượng người dùng nhập (bỏ trống = mặc định của nhãn).
     semantic_class: str | None = Field(default=None, max_length=64)
     mass_kg: float | None = Field(default=None, gt=0, allow_inf_nan=False)

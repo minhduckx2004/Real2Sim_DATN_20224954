@@ -26,5 +26,9 @@ def _group_to_candidate(
         source_frame_ids=frame_ids,
         geometry_ref=view.bundle.canonical_geometry_ref,
         confidence=min(mask.confidence for mask in masks),
-        provenance={"association": "object_hint_baseline", "bundle_checksum": view.bundle.artifact_checksum},
+        provenance={
+            "association": "object_hint_baseline",
+            "bundle_checksum": view.bundle.artifact_checksum,
+            "camera_pose_uris": [item.artifact_uri for item in view.bundle.camera_pose_refs],
+        },
     )

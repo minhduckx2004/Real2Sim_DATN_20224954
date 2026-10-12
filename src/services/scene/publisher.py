@@ -1,7 +1,9 @@
 """Build and validate SceneIR revisions from EX-SCENE domain outputs."""
 
+from src.models.contracts.artifacts import ArtifactDataClass, ProductArtifactRef
 from src.models.contracts.coordinates import Transform
 from src.models.contracts.identity import canonical_content_checksum, verify_content_checksum
+from src.models.contracts.manifests import StageId
 from src.models.contracts.scene import (
     SceneEnvironment,
     SceneIR,
@@ -9,6 +11,7 @@ from src.models.contracts.scene import (
     SceneObjectOrigin,
     SceneObjectState,
 )
+from src.services.orchestration.artifacts import FilesystemArtifactStore, sha256_bytes
 from src.services.scene.bundle_consumer import ValidatedBundleView
 from src.services.scene.decomposition.models import DecompositionResult, ObjectBinding
 
@@ -29,7 +32,7 @@ def build_scene_ir(decomposition: DecompositionResult, view: ValidatedBundleView
             geometry_ref=decomposition.environment_geometry_ref,
         ),
         objects=[_scene_object(binding) for binding in decomposition.object_bindings],
-        provenance=decomposition.provenance,
+        provenance={"job_id": view.bundle.job_id, **decomposition.provenance},
         scene_ir_checksum=_ZERO_CHECKSUM,
     )
     return with_scene_checksum(scene)
@@ -42,6 +45,37 @@ def with_scene_checksum(scene: SceneIR) -> SceneIR:
     checked = payload.model_copy(update={"scene_ir_checksum": checksum}, deep=True)
     verify_content_checksum(checked, "scene_ir_checksum")
     return checked
+
+
+def publish_scene_ir(
+    scene: SceneIR,
+    store: FilesystemArtifactStore,
+    artifact_uri: str | None = None,
+) -> ProductArtifactRef:
+    """Publish a checksummed SceneIR JSON envelope and return its byte ref."""
+    verify_content_checksum(scene, "scene_ir_checksum")
+    payload = scene.model_dump_json(indent=2).encode("utf-8") + b"\n"
+    job_id = _scene_job_id(scene)
+    reference = ProductArtifactRef(
+        artifact_type="SceneIR",
+        schema_version=scene.schema_version,
+        artifact_uri=artifact_uri or f"artifact://jobs/{job_id}/scene/{scene.scene_revision}/scene_ir.json",
+        artifact_checksum=sha256_bytes(payload),
+        data_class=ArtifactDataClass.DERIVED,
+        producer_stage=StageId.SCENE_DECOMPOSE,
+        job_id=job_id,
+    )
+    return store.publish(reference, payload)
+
+
+def _scene_job_id(scene: SceneIR) -> str:
+    value = scene.provenance.get("job_id")
+    if isinstance(value, str) and value:
+        return value
+    prefix = "scene-"
+    if scene.scene_id.startswith(prefix):
+        return scene.scene_id.removeprefix(prefix)
+    raise ValueError("SceneIR provenance requires job_id before publication")
 
 
 def _scene_object(binding: ObjectBinding) -> SceneObject:
