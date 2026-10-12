@@ -8,7 +8,7 @@
   "environment": {"geometry_ref": {
     "artifact_type": "EnvironmentGeometry", "schema_version": "1.0",
     "artifact_uri": "artifact://jobs/job-fixture-001/scene/environment_geometry.ply",
-    "artifact_checksum": "sha256:2cb521d29b503e80a7c21a57877e30fafb12e9d81c21b3b381f08b6c3af7920d",
+    "artifact_checksum": "sha256:67208e333edb9b655cfa3c3162194d5ad08711cb282bda7dacba149d00b77603",
     "data_class": "derived",
     "producer_stage": "ST-SCENE-DECOMPOSE", "job_id": "job-fixture-001"
   }},

@@ -34,6 +34,7 @@ from src.models.contracts.manifests import (
     StageStatus,
 )
 from src.models.contracts.reconstruction import AlignmentRecord
+from src.models.contracts.retryability import classify_retryability
 from src.services.reconstruction.adapters.gaussian_scale import SplatTransformSimilarityAdapter
 from src.services.reconstruction.adapters.splat import SplatArtifactProcessor
 from src.services.reconstruction.adapters.voxel import SplatTransformVoxelAdapter
@@ -90,6 +91,7 @@ class GeometryProfile(ContractModel):
     cluster_seed_height_m: FiniteFloat = Field(ge=0)
     cleanup: Literal["cluster", "floaters"]
     gpu_index: int = Field(ge=0, strict=True)
+    max_gaussian_scale_log: FiniteFloat | None = 1.0
 
 
 class FinalizeRequest(ContractModel):
@@ -209,14 +211,15 @@ class FinalizeWorker:
         try:
             result = self._execute(request, workspace, result)
         except Exception as error:  # noqa: BLE001 - process boundary: ghi lỗi có cấu trúc, giữ type
+            details = {"exception_type": type(error).__name__}
             result = result.model_copy(
                 update={
                     "error": ExecutionError(
                         stage_id=StageId.RGB_GEOMETRY,
                         error_code="REC_FINALIZE_FAILED",
                         human_message=_human_message(error),
-                        retryable=True,
-                        details={"exception_type": type(error).__name__},
+                        retryable=classify_retryability("REC_FINALIZE_FAILED", details),
+                        details=details,
                     )
                 }
             )
@@ -297,6 +300,7 @@ class FinalizeWorker:
             gpu_index=profile.gpu_index,
             crop_box_world=crop,
             cleanup=profile.cleanup,
+            max_gaussian_scale_log=profile.max_gaussian_scale_log,
         )
         raw_visual = confirmation.preview.request.source_visual
         geometry = RgbGeometryService(

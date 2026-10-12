@@ -10,6 +10,7 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from src.models.contracts.manifests import ExecutionError, StageArtifact, StageId, StageStatus
+from src.models.contracts.retryability import classify_retryability
 from src.services.reconstruction.rgb.pose.camera_pose import ColmapConfig
 
 
@@ -31,12 +32,18 @@ class ColmapError(ValueError):
 
     def to_failed_stage(self) -> StageArtifact:
         """Worker ghi failed stage với log riêng của attempt để điều tra."""
+        details: dict[str, str] = {"action": "Inspect attempt logs, input overlap and the configured COLMAP runtime"}
+        if self.__cause__ is not None:
+            details["exception_type"] = type(self.__cause__).__name__
         error = ExecutionError(
             error_code=self.code,
             stage_id=StageId.CAMERA_POSE,
             human_message=str(self),
-            retryable=True,
-            details={"action": "Inspect attempt logs, input overlap and COLMAP runtime; retry with a new attempt"},
+            retryable=classify_retryability(
+                self.code,
+                details,
+            ),
+            details=details,
         )
         return StageArtifact(
             stage_id=StageId.CAMERA_POSE, status=StageStatus.FAILED, completed_at=datetime.now(UTC), error=error

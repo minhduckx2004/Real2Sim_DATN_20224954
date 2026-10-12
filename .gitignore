@@ -22,6 +22,8 @@ r2s-studio-data*.zip
 r2s-studio-data*.zip.sha256
 real2sim-studio-source*.zip
 real2sim-studio-source*.zip.sha256
+r2s-*.zip
+*.zip
 r2s-studio-data*.tar.gz
 *.partial
 
@@ -79,3 +81,8 @@ scripts/bin/harness.exe
 
 # Studio runtime env (chứa đường dẫn máy, có thể chứa key)
 scripts/gpu/studio.env
+
+# Agent and CodeGraph tools
+.codegraph/
+.ua/
+.wrangler/

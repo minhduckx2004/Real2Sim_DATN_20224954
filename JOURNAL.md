@@ -172,6 +172,18 @@
   - Tích hợp đầu-cuối trên `feat/studio-integration` (PR #16): tách vật SAMPro3D + SAM2, sửa SceneIR theo vật, gói mô phỏng USD + preflight (PASS 6/6 trên `job-123dfd4868d8`), duyệt/phát hành, refactor UI theo STUDIO_UX_SPEC.md.
   - Đo chất lượng 3DGS: `seg-5fps-cap600k` PSNR 28,80 / SSIM 0,927 / LPIPS 0,268.
   - Audit repo + tra cứu Isaac Sim → chốt pipeline v2 (ADR 0007): scene theo vật, xuất USD lai.
+
+  - Phát triển toàn diện Web Studio UI (theme beige/cam), timeline stage và luồng Upload Video.
+  - Tích hợp thành công PlayCanvas và supersplat-viewer (hiển thị và thao tác 3DGS trực tiếp).
+  - Hoàn thiện End-to-End API Orchestration, tự động hoá Job Queue, đánh giá tài nguyên worker.
+  - Đồng bộ Contract dữ liệu TypeScript-Pydantic, chuẩn hoá lưu trữ Artifacts bền vững (CAS).
+  - Triển khai Pipeline v2: Xử lý 3DGS theo vật thể (Object-centric), vá nền bằng LaMa, phân rã lưới vật lý lồi và xuất mô phỏng USD lai (Hybrid USD).
+  - Hoàn thiện Cloud/GPU Worker: Checkpoint/resume huấn luyện Brush, chia tải tự động qua Kaggle/Vast.ai, cơ chế theo dõi watchdog nhiệt.
+  - Tái cấu trúc UX/UI Studio: Landing page mới, chế độ Dark mode chuẩn hệ thống thiết kế, tích hợp xem quá trình train trực tiếp qua Rerun.
+  - Dọn dẹp repo và refactor API sang cấu trúc chuẩn.
+  - Nâng cấp trải nghiệm Studio: Tính năng ước tính thời gian ETA realtime, theo dõi và tự phục hồi (auto-recover) các Job bị gián đoạn, thêm công cụ Hand selection & Ghost placement.
+  - Sửa lỗi hệ thống: Xử lý triệt để giới hạn 32-bit voxel grid trong module Scene Reconstruction.
+  - Hoàn thiện Documentation: Cập nhật `ARCHITECTURE.md`, tài liệu Docker Compose/Quick Start và báo cáo `BENCHMARK_REPORT.md` với 5 bộ Test Case thủ công.
 - **Khó khăn & Giải pháp:**
   | Khó khăn | Giải pháp | Kết quả |
   |----------|-----------|---------|

@@ -11,6 +11,7 @@ from typing import TypeVar
 
 from src.models.contracts.artifacts import ArtifactDataClass, ArtifactRef, JsonObject, ProductArtifactRef
 from src.models.contracts.manifests import ExecutionError, StageArtifact, StageId, StageStatus
+from src.models.contracts.retryability import classify_retryability
 from src.models.contracts.scene import SceneIR
 from src.services.orchestration.artifacts.errors import ArtifactStoreError
 from src.services.orchestration.artifacts.store import ArtifactResolver, FilesystemArtifactStore
@@ -43,7 +44,7 @@ class SceneWorkerStageError(Exception):
 
     stage_id: StageId
     message: str
-    retryable: bool = True
+    details: JsonObject | None = None
 
 
 def run_fixture_scene_worker(reference: ArtifactRef, resolver: ArtifactResolver) -> SceneWorkerResult:
@@ -98,7 +99,8 @@ def _stage(stage_id: StageId, action: Callable[[], T]) -> T:
     try:
         return action()
     except (ValueError, OSError, ArtifactStoreError) as error:
-        raise SceneWorkerStageError(stage_id, str(error)) from error
+        details: JsonObject = {"exception_type": type(error).__name__}
+        raise SceneWorkerStageError(stage_id, str(error), details) from error
 
 
 def _failed(failure: SceneWorkerStageError) -> SceneWorkerResult:
@@ -106,7 +108,8 @@ def _failed(failure: SceneWorkerStageError) -> SceneWorkerResult:
         error_code="SCENE_WORKER_FAILED",
         stage_id=failure.stage_id,
         human_message=failure.message,
-        retryable=failure.retryable,
+        retryable=classify_retryability("SCENE_WORKER_FAILED", failure.details),
+        details=failure.details,
     )
     return SceneWorkerResult(
         status="FAILED",

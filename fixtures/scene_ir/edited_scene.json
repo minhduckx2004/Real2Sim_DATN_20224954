@@ -22,7 +22,7 @@
     "geometry_ref": {
       "artifact_type": "EnvironmentGeometry", "schema_version": "1.0",
       "artifact_uri": "artifact://jobs/job-fixture-001/scene/environment_geometry.ply",
-      "artifact_checksum": "sha256:2cb521d29b503e80a7c21a57877e30fafb12e9d81c21b3b381f08b6c3af7920d",
+      "artifact_checksum": "sha256:67208e333edb9b655cfa3c3162194d5ad08711cb282bda7dacba149d00b77603",
       "data_class": "derived",
       "producer_stage": "ST-SCENE-DECOMPOSE", "job_id": "job-fixture-001"
     }
@@ -116,5 +116,5 @@
     "provenance": {"fixture": true}
   }],
   "provenance": {"fixture": true, "edit": "move_pallet", "reconstruction_bundle_checksum": "sha256:ad34de360ce120e3c422af74620ba53e5fd0aa7ec5dd51b58e617339ece02a3f"},
-  "scene_ir_checksum": "sha256:97d3e9226a0a616fd14628f51f4e30a6b39509c458426b73a1a1acff0c0717f4"
+  "scene_ir_checksum": "sha256:4584dc7ff7dd299a2ddaba240c08e348bedcb861ee437173779d7867aabe2ffa"
 }
