@@ -173,6 +173,70 @@ describe("ObjectReviewView", () => {
     expect(JSON.parse((init as RequestInit).body as string)).toMatchObject({ expected_scene_revision: "rev-001", name: "Pallet A" });
   });
 
+  it("sửa collider hộp gửi kích thước + revision hiện tại; lỗi 422 của backend hiện cho người dùng", async () => {
+    const withCollider = (revision: string, dims: [number, number, number]) => {
+      const value = scene(revision, "CONFIRMED", "CONFIRMED");
+      value.objects[0] = {
+        ...value.objects[0],
+        collider: {
+          collider_id: "candidate-001-collider",
+          collider_type: "AABB",
+          dimensions_xyz_m: dims,
+          local_transform: { translation_xyz: [0, 0, 0], rotation_quaternion_xyzw: [0, 0, 0, 1] },
+          geometry_ref: null,
+          parameters: {},
+          provenance: {},
+        },
+      } as (typeof value.objects)[0];
+      return value;
+    };
+    routeFetch({
+      "/scene/colliders/candidate-001": [
+        reply({ scene_revision: "rev-002", scene: withCollider("rev-002", [1.2, 0.8, 0.5]) }),
+        reply({ detail: "dimensions_xyz_m: mỗi cạnh phải hữu hạn và >= 0.01 m" }, 422),
+      ],
+      "/scene": [reply({ scene: withCollider("rev-001", [1, 0.8, 0.6]) })],
+    });
+    render(<ObjectReviewView jobId="job-a" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Chọn Vật thể 1" }));
+    fireEvent.change(screen.getByLabelText("Collider X (m)"), { target: { value: "1.2" } });
+    fireEvent.change(screen.getByLabelText("Collider Z (m)"), { target: { value: "0.5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu collider" }));
+    await waitFor(() => expect(calls("/scene/colliders")).toHaveLength(1));
+    const [[url, init]] = calls("/scene/colliders");
+    expect(String(url)).toContain("/api/v1/jobs/job-a/scene/colliders/candidate-001");
+    expect(JSON.parse((init as RequestInit).body as string)).toEqual({
+      expected_scene_revision: "rev-001",
+      collider_type: "AABB",
+      dimensions_xyz_m: [1.2, 0.8, 0.5],
+    });
+
+    fireEvent.change(await screen.findByLabelText("Collider Y (m)"), { target: { value: "0.005" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu collider" }));
+    expect(await screen.findByText(/dimensions_xyz_m: mỗi cạnh phải hữu hạn/)).toBeInTheDocument();
+  });
+
+  it("collider: kích thước không dương thì không cho lưu", async () => {
+    const value = scene("rev-001", "CONFIRMED", "CONFIRMED");
+    value.objects[0] = {
+      ...value.objects[0],
+      collider: {
+        collider_id: "c",
+        collider_type: "OBB",
+        dimensions_xyz_m: [1, 1, 1],
+        local_transform: { translation_xyz: [0, 0, 0], rotation_quaternion_xyzw: [0, 0, 0, 1] },
+        geometry_ref: null,
+        parameters: {},
+        provenance: {},
+      },
+    } as (typeof value.objects)[0];
+    routeFetch({ "/scene": [reply({ scene: value })] });
+    render(<ObjectReviewView jobId="job-a" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Chọn Vật thể 1" }));
+    fireEvent.change(screen.getByLabelText("Collider X (m)"), { target: { value: "-1" } });
+    expect(screen.getByRole("button", { name: "Lưu collider" })).toBeDisabled();
+  });
+
   it("409 (scene đổi ở lượt khác): báo lỗi lưu, thử lại là tải bản mới", async () => {
     routeFetch({
       "/objects/candidate-001/confirm": [reply({ detail: "scene đã đổi" }, 409)],

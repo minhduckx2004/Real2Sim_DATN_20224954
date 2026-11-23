@@ -370,6 +370,16 @@ export function addBoxObstacle(
   });
 }
 
+export type ColliderEdit = { collider_type?: "AABB" | "OBB"; dimensions_xyz_m?: [number, number, number] };
+
+/** Sửa collider hộp của một vật; backend (SIM-02A) kiểm tra, lỗi 422 có dạng "<trường>: <lý do>". */
+export function editCollider(jobId: string, objectId: string, expectedRevision: string, edit: ColliderEdit): Promise<SceneEditResponse> {
+  return apiFetch<SceneEditResponse>(
+    `${API}/jobs/${encodeURIComponent(jobId)}/scene/colliders/${encodeURIComponent(objectId)}`,
+    { method: "POST", body: JSON.stringify({ expected_scene_revision: expectedRevision, ...edit }) },
+  );
+}
+
 // ── scene theo vật (pipeline v2, ADR 0007) ───────────────────────────────────
 
 /** Ghi transform mới của một vật (mét, Z-up) thành revision kế tiếp. */

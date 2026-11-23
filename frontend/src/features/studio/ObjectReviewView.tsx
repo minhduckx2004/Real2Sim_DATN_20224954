@@ -33,6 +33,8 @@ import {
   addCatalogObject,
   applyObjectAction,
   catalogPreviewUrl,
+  editCollider,
+  type ColliderEdit,
   getJobScene,
   getSceneCatalog,
   getStageViews,
@@ -532,6 +534,7 @@ export function ObjectReviewView({
                   busy={busy}
                   catalog={catalog}
                   onAct={(action, extra) => act(current, action, extra)}
+                  onEditCollider={(edit) => run((revision) => editCollider(jobId, current.id, revision, edit))}
                   onFlyTo={() => flyTo(current.id)}
                   onClose={() => setSelected(null)}
                 />
@@ -604,6 +607,7 @@ function Inspector({
   busy,
   catalog,
   onAct,
+  onEditCollider,
   onFlyTo,
   onClose,
 }: {
@@ -611,6 +615,7 @@ function Inspector({
   busy: boolean;
   catalog: SceneCatalog | null;
   onAct: (action: ObjectAction, extra?: ActionExtra) => void;
+  onEditCollider: (edit: ColliderEdit) => void;
   onFlyTo: () => void;
   onClose: () => void;
 }) {
@@ -745,6 +750,7 @@ function Inspector({
           </Button>
         </form>
       )}
+      {!removed && <ColliderForm object={object} busy={busy} onSubmit={onEditCollider} />}
       <form className="flex items-end gap-2" onSubmit={rename}>
         <label className="flex min-w-0 flex-1 flex-col gap-0.5 text-xs text-on-dark/70">
           Tên
@@ -760,6 +766,61 @@ function Inspector({
         </Button>
       </form>
     </div>
+  );
+}
+
+const BOX_COLLIDERS = ["AABB", "OBB"] as const;
+const AXES = ["X", "Y", "Z"] as const;
+
+/** Sửa collider hộp (PRODUCT-07A): loại AABB/OBB và kích thước; backend SIM-02A là nơi kiểm tra cuối. */
+function ColliderForm({ object, busy, onSubmit }: { object: SceneObject; busy: boolean; onSubmit: (edit: ColliderEdit) => void }) {
+  const collider = object.collider;
+  const [type, setType] = useState(collider?.collider_type ?? "AABB");
+  const [dims, setDims] = useState((collider?.dimensions_xyz_m ?? [0, 0, 0]).map(String));
+  if (!collider?.dimensions_xyz_m || !BOX_COLLIDERS.includes(collider.collider_type as "AABB")) return null;
+  const values = dims.map(Number) as [number, number, number];
+  const valid = values.every((value) => Number.isFinite(value) && value > 0);
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid) onSubmit({ collider_type: type as "AABB" | "OBB", dimensions_xyz_m: values });
+      }}
+    >
+      <p className="text-xs text-on-dark/70">Collider hộp — đổi kích thước tạo revision mới, kết quả kiểm định cũ hết hiệu lực.</p>
+      <div className="grid grid-cols-4 gap-1.5">
+        <label className="flex flex-col gap-0.5 text-xs text-on-dark/70">
+          Loại
+          <select
+            className="h-8 rounded-md border border-line-dark bg-viewport-deep/70 px-1 text-sm text-on-dark focus:border-ember focus:outline-none"
+            value={type}
+            onChange={(event) => setType(event.target.value)}
+          >
+            {BOX_COLLIDERS.map((item) => (
+              <option key={item} value={item} className="bg-viewport-deep text-on-dark">
+                {item}
+              </option>
+            ))}
+          </select>
+        </label>
+        {AXES.map((axis, index) => (
+          <label key={axis} className="flex flex-col gap-0.5 text-xs text-on-dark/70">
+            {`Collider ${axis} (m)`}
+            <input
+              className="h-8 w-full rounded-md border border-line-dark bg-viewport-deep/70 px-2 text-sm text-on-dark focus:border-ember focus:outline-none"
+              inputMode="decimal"
+              value={dims[index]}
+              aria-invalid={!(Number.isFinite(values[index]) && values[index] > 0)}
+              onChange={(event) => setDims(dims.map((value, at) => (at === index ? event.target.value : value)))}
+            />
+          </label>
+        ))}
+      </div>
+      <Button size="sm" variant="secondary" type="submit" disabled={busy || !valid} className="border-line-dark bg-viewport-deep/80 text-on-dark hover:bg-viewport-deep">
+        Lưu collider
+      </Button>
+    </form>
   );
 }
 

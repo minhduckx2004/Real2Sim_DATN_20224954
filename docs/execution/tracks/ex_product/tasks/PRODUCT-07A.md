@@ -94,7 +94,7 @@ Tách fixture/mock/API/browser proof khỏi real-worker Product E2E acceptance.
 ## 11. Definition of Done
 
 - [x] Added object has valid explicit size and collider controls.
-- [ ] All changes persist as new backend revision and invalidate stale reports. (Sửa collider đã persist thành revision mới qua API; UI sửa collider chưa có.)
+- [ ] All changes persist as new backend revision and invalidate stale reports. (Sửa collider: API + form trong Inspector đã persist thành revision mới; chưa có browser proof.)
 - [ ] Path/collision flow observes current revision.
 - [ ] Focused tests, applicable browser/E2E/handoff proof và evidence/limitations được ghi.
 
@@ -133,7 +133,11 @@ body: {
 - Chưa kiểm tra path/collision flow với obstacle mới (chờ SIM-02A/SIM-03).
 - Chưa có browser smoke.
 
-Evidence on 2026-11-23 (API, chưa có UI/browser):
+Evidence on 2026-11-23 (API + UI unit, chưa có browser):
+
+- UI: `ColliderForm` trong `frontend/src/features/studio/ObjectReviewView.tsx` (loại AABB/OBB + kích thước),
+  client `editCollider` trong `frontend/src/lib/api/studio.ts`; lỗi 422 của backend hiện qua thông báo lỗi sẵn có.
+- `npx vitest run tests/object-review.test.tsx`: 13 passed (2 test collider mới).
 
 - `pytest tests/test_api/test_scene_v2_routes.py -q`: pass; `test_collider_edit_persists_new_revision`
   (rev-001 → rev-002, `operation = collider_edit`), `test_invalid_collider_edit_names_the_field`
