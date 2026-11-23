@@ -6,8 +6,8 @@
 |---|---|
 | Track | `EX-SIM` |
 | Priority | `P0` |
-| Status | `TODO` |
-| Owner | Đạt |
+| Status | `IN_PROGRESS` |
+| Owner | Đức |
 | Target milestone | `M2/M4` |
 
 ## 2. Goal
@@ -61,7 +61,12 @@ Research systems chỉ là references trừ khi change control chấp nhận run
 
 ## 9. Implementation Plan
 
-Assignee điền files, runtime command, failure handling và proof sau inspect. Không tự khóa policy còn mở.
+- EV-PATH: `eval/path/ev_path.py` `evaluate_paths()` kiểm `ValidationReport` qua
+  `verify_validation_report`, yêu cầu tham chiếu `ground_truth`/`evaluation_only`, nhãn chỉ CLEAR/BLOCKED,
+  tập cặp khớp đúng; xuất `EvaluationReport` (subject `candidate_package`) với agreement rate,
+  unsafe false-clear count/rate, precision/recall/F1 lớp BLOCKED, số ERROR quan sát.
+- Chưa làm: runner chung cho visual/pose/geometry/object (các script lẻ đã có trong `eval/`);
+  kiểm "reference đọc sau khi prediction đóng băng"; nạp nhãn từ reference occupancy đã khóa.
 
 ## 10. Tests
 
@@ -74,13 +79,16 @@ Ghi rõ local/mock proof khác real Isaac/GPU/locked-acceptance proof.
 ## 11. Definition of Done
 
 - [ ] Visual/pose/geometry/object/path metrics run only when protocol/reference supports them.
-- [ ] EV-PATH compares observed vs expected and records unsafe false-clear.
+- [x] EV-PATH compares observed vs expected and records unsafe false-clear.
 - [ ] Locked acceptance produces valid report; ordinary upload can remain N/A.
 - [ ] Focused tests, required real-runtime/handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Evidence on 2026-11-23 (local/mock, chưa có reference TorWIC đã khóa và chưa chạy Isaac):
+
+- `python -m pytest tests/test_simulation/test_ev_path.py -q`: pass (unsafe false-clear, perfect agreement,
+  observed ERROR, tham chiếu sai data_class, sai candidate/cặp/nhãn bị từ chối).
 
 Expected evidence:
 
