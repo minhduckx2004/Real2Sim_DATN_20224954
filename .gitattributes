@@ -1,0 +1,2 @@
+# Fixture bytes are hashed by tests and artifact refs; never convert line endings.
+fixtures/** -text
