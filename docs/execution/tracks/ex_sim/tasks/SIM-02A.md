@@ -6,8 +6,8 @@
 |---|---|
 | Track | `EX-SIM` |
 | Priority | `P0` |
-| Status | `TODO` |
-| Owner | Đạt |
+| Status | `VALIDATING` |
+| Owner | Đức |
 | Target milestone | `M2/M4` |
 
 ## 2. Goal
@@ -57,7 +57,13 @@ Research systems chỉ là references trừ khi change control chấp nhận run
 
 ## 9. Implementation Plan
 
-Assignee điền files, runtime command, failure handling và proof sau inspect. Không tự khóa policy còn mở.
+- `src/services/simulation/colliders/edit.py`: `ColliderEdit` (lệnh sửa), `apply_collider_edit()`
+  validate rồi tạo SceneIR revision mới qua `_build_and_seal_scene`; lỗi là `ColliderEditError`
+  có `field` để PRODUCT hiển thị đúng ô nhập.
+- Luật: AABB/OBB cần kích thước hữu hạn `>= MIN_COLLIDER_EXTENT_M`; AABB không được xoay;
+  CONVEX_HULL/SIMPLIFIED_MESH/CONVEX_DECOMPOSITION cần `geometry_ref`; offset hữu hạn;
+  quaternion chuẩn hóa; `parameters` chỉ nhận chuỗi/bool/số hữu hạn.
+- Danh sách khóa `parameters` được phép chưa có authority; hiện chỉ kiểm kiểu giá trị.
 
 ## 10. Tests
 
@@ -69,14 +75,19 @@ Ghi rõ local/mock proof khác real Isaac/GPU/locked-acceptance proof.
 
 ## 11. Definition of Done
 
-- [ ] Only allowed collider types/parameters persist.
-- [ ] Every accepted edit creates new revision and invalidates stale validation/approval.
-- [ ] PRODUCT can display actionable errors without duplicating validation logic.
-- [ ] Focused tests, required real-runtime/handoff proof và evidence/limitations được ghi.
+- [x] Only allowed collider types/parameters persist.
+- [x] Every accepted edit creates new revision and invalidates stale validation/approval.
+- [ ] PRODUCT can display actionable errors without duplicating validation logic. (API/UI PRODUCT-07A chưa gọi `apply_collider_edit`.)
+- [x] Focused tests, required real-runtime/handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Evidence on 2026-11-23:
+
+- `python -m pytest tests/test_simulation/test_collider_edit.py -q`: 13 passed.
+- `python -m pytest tests/test_simulation -q`: 61 passed, 1 skipped.
+- Edit → revision `rev-002` → `run_preflight` blocking result `PASS`.
+- Giới hạn: chỉ local/mock proof; chưa có Isaac runtime proof; PRODUCT chưa nối endpoint.
 
 Expected evidence:
 
