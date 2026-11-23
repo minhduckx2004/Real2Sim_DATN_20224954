@@ -72,6 +72,13 @@ P0 không tự mở rộng sang advanced scheduler, multi-tenant platform hoặc
 |---|---|---|
 | `POST` | `/jobs/{job_id}/scene/objects` | name, origin, dimensions_xyz_m, collider_type, position_xyz, expected_scene_revision |
 
+| `POST` | `/jobs/{job_id}/scene/colliders/{object_id}` | expected_scene_revision, collider_type?, dimensions_xyz_m?, offset_xyz?, rotation_xyzw?, parameters? |
+
+Sửa collider (2026-11-23): `src/api/product/scene.py::edit_object_collider` →
+`src/services/orchestration/scene/objects.py::edit_collider` → SIM-02A `apply_collider_edit` →
+`SceneEditor.publish_next` (revision mới, khoá optimistic). Lỗi validation trả 422 với
+`detail = "<field>: <lý do>"`; revision cũ trả 409.
+
 **State ownership:** obstacle mới phải persist qua backend SceneIR revision; React state chỉ giữ form input.
 
 **Failure handling:** client validate name/dimensions/position trước khi gửi; backend trả 409 nếu revision stale, 422 nếu payload không hợp lệ.
@@ -87,7 +94,7 @@ Tách fixture/mock/API/browser proof khỏi real-worker Product E2E acceptance.
 ## 11. Definition of Done
 
 - [x] Added object has valid explicit size and collider controls.
-- [ ] All changes persist as new backend revision and invalidate stale reports.
+- [ ] All changes persist as new backend revision and invalidate stale reports. (Sửa collider đã persist thành revision mới qua API; UI sửa collider chưa có.)
 - [ ] Path/collision flow observes current revision.
 - [ ] Focused tests, applicable browser/E2E/handoff proof và evidence/limitations được ghi.
 
@@ -125,6 +132,12 @@ body: {
 - Backend fake stub chỉ verify revision rồi tạo revision mới bằng edit rỗng; chưa thực sự thêm object vào SceneIR.
 - Chưa kiểm tra path/collision flow với obstacle mới (chờ SIM-02A/SIM-03).
 - Chưa có browser smoke.
+
+Evidence on 2026-11-23 (API, chưa có UI/browser):
+
+- `pytest tests/test_api/test_scene_v2_routes.py -q`: pass; `test_collider_edit_persists_new_revision`
+  (rev-001 → rev-002, `operation = collider_edit`), `test_invalid_collider_edit_names_the_field`
+  (AABB xoay, kích thước 0 → 422 có tên trường; revision cũ → 409).
 
 Expected evidence:
 

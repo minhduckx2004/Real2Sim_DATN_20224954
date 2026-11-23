@@ -20,8 +20,10 @@ from src.services.orchestration.scene.objects import (
     add_box_object,
     add_catalog_object,
     apply_object_action,
+    edit_collider,
     restore_revision,
 )
+from src.services.simulation.colliders.edit import ColliderEdit
 
 router = APIRouter()
 
@@ -114,6 +116,25 @@ def object_action(
             target_object_id=request.target_object_id,
         )
     )
+
+
+@router.post(
+    "/jobs/{job_id}/scene/colliders/{object_id}",
+    response_model=schemas.SceneEditResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        404: {"model": schemas.ApiErrorResponse},
+        409: {"model": schemas.ApiErrorResponse},
+        422: {"model": schemas.ApiErrorResponse},
+    },
+)
+def edit_object_collider(
+    job_id: str, object_id: str, request: schemas.ColliderEditRequest
+) -> schemas.SceneEditResponse:
+    """Sửa loại/kích thước/offset/xoay/tham số collider (PRODUCT-07A); luật kiểm tra thuộc SIM-02A."""
+    deps.job_or_404(job_id)
+    edit = ColliderEdit(object_id=object_id, **request.model_dump(exclude={"expected_scene_revision"}))
+    return deps.scene_mutation(lambda editor: edit_collider(editor, job_id, request.expected_scene_revision, edit))
 
 
 @router.post(

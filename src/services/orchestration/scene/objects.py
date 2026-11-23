@@ -35,6 +35,7 @@ from src.services.scene.editing.commands import (
     set_object_active,
     set_object_semantics,
 )
+from src.services.simulation.colliders.edit import ColliderEdit, ColliderEditError, apply_collider_edit
 
 ObjectAction = Literal["confirm", "ignore", "hide", "delete", "rename", "restore", "duplicate", "label", "merge"]
 OBJECT_ACTIONS: frozenset[str] = frozenset(
@@ -185,6 +186,18 @@ def add_box_object(
     except ValueError as error:
         raise SceneEditRejectedError(str(error)) from error
     return editor.publish_next(job_id, expected_revision, updated, "add_primitive")
+
+
+def edit_collider(editor: SceneEditor, job_id: str, expected_revision: str, edit: ColliderEdit) -> SceneEditResult:
+    """Sửa collider qua luật SIM-02A; lỗi giữ tên trường (`field: lý do`) để UI chỉ đúng ô nhập."""
+    scene = _current(editor, job_id, expected_revision)
+    try:
+        updated = apply_collider_edit(scene, edit).scene
+    except ColliderEditError as error:
+        if error.field == "object_id":
+            raise SceneObjectNotFoundError(str(error)) from error
+        raise SceneEditRejectedError(str(error)) from error
+    return editor.publish_next(job_id, expected_revision, updated, "collider_edit")
 
 
 def add_catalog_object(

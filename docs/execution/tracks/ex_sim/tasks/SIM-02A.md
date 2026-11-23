@@ -77,7 +77,7 @@ Ghi rõ local/mock proof khác real Isaac/GPU/locked-acceptance proof.
 
 - [x] Only allowed collider types/parameters persist.
 - [x] Every accepted edit creates new revision and invalidates stale validation/approval.
-- [ ] PRODUCT can display actionable errors without duplicating validation logic. (API/UI PRODUCT-07A chưa gọi `apply_collider_edit`.)
+- [x] PRODUCT can display actionable errors without duplicating validation logic. (API `POST /jobs/{job_id}/scene/colliders/{object_id}` trả 422 `detail = "<field>: <lý do>"`; UI chưa nối.)
 - [x] Focused tests, required real-runtime/handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence

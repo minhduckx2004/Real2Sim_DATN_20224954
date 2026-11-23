@@ -301,3 +301,42 @@ def test_cc0_previews_match_the_nvidia_asset_sizes() -> None:
         low, high = glb_bounds((root / "catalog_previews" / f"{family}.glb").read_bytes())
         assert (high - low) == pytest.approx(catalog[family]["size_xyz_m"], abs=2e-3), family
         assert (high + low) / 2 == pytest.approx([0, 0, 0], abs=2e-3), family
+
+
+@pytest.mark.asyncio
+async def test_collider_edit_persists_new_revision(client) -> None:
+    """Sửa collider hợp lệ thành revision mới; validation của revision cũ không còn áp dụng."""
+    response = await client.post(
+        f"{_JOB}/scene/colliders/{_PALLET}",
+        json={"expected_scene_revision": "rev-001", "dimensions_xyz_m": [1.2, 0.8, 0.5]},
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["scene"]["scene_revision"] == "rev-002"
+    assert _object(body, _PALLET)["collider"]["dimensions_xyz_m"] == [1.2, 0.8, 0.5]
+    assert body["scene"]["provenance"]["operation"] == "collider_edit"
+
+
+@pytest.mark.asyncio
+async def test_invalid_collider_edit_names_the_field(client) -> None:
+    """UI hiển thị lỗi theo trường mà không tự lặp lại luật kiểm tra của EX-SIM."""
+    rotated_aabb = await client.post(
+        f"{_JOB}/scene/colliders/{_PALLET}",
+        json={"expected_scene_revision": "rev-001", "rotation_xyzw": [0.0, 0.0, 0.7071068, 0.7071068]},
+    )
+    assert rotated_aabb.status_code == 422
+    assert rotated_aabb.json()["detail"].startswith("rotation_xyzw:")
+
+    zero = await client.post(
+        f"{_JOB}/scene/colliders/{_PALLET}",
+        json={"expected_scene_revision": "rev-001", "dimensions_xyz_m": [0.0, 1.0, 1.0]},
+    )
+    assert zero.status_code == 422
+    assert zero.json()["detail"].startswith("dimensions_xyz_m:")
+
+    stale = await client.post(
+        f"{_JOB}/scene/colliders/{_PALLET}",
+        json={"expected_scene_revision": "rev-009", "dimensions_xyz_m": [1.0, 1.0, 1.0]},
+    )
+    assert stale.status_code == 409

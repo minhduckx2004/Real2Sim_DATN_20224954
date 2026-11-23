@@ -25,7 +25,7 @@ from src.models.contracts.manifests import (
     SourceType,
 )
 from src.models.contracts.release import ApprovalRecord
-from src.models.contracts.scene import SceneIR
+from src.models.contracts.scene import ColliderType, SceneIR
 from src.models.contracts.validation import ValidationReport
 from src.services.orchestration.auth.models import Actor
 from src.services.orchestration.jobs.models import JobAttemptRecord
@@ -274,6 +274,17 @@ class AddObjectRequest(ApiModel):
     dimensions_xyz_m: tuple[float, float, float]
     collider_type: str = "AABB"
     position_xyz: tuple[float, float, float]
+
+
+class ColliderEditRequest(ApiModel):
+    """Body sửa collider của một vật (PRODUCT-07A → SIM-02A); trường bỏ trống giữ nguyên."""
+
+    expected_scene_revision: Identifier
+    collider_type: ColliderType | None = None
+    dimensions_xyz_m: tuple[float, float, float] | None = None
+    offset_xyz: tuple[float, float, float] | None = None
+    rotation_xyzw: tuple[float, float, float, float] | None = None
+    parameters: dict[str, str | bool | int | float] | None = None
 
 
 class ReviewActionRequest(ApiModel):
