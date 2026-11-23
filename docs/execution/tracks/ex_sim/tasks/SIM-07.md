@@ -68,7 +68,8 @@ Research systems chỉ là references trừ khi change control chấp nhận run
   `ERROR` thì `ERROR`; `BLOCKED` là quan sát, không phải lỗi.
 - Open policy: contract §3.9 chưa khóa thứ tự FAIL/ERROR giữa checks và paths; thứ tự hiện tại
   theo fixture `failed_validation_report.json`. Danh sách `required_check_ids` chưa khóa; caller truyền vào.
-- Chưa làm: lấy observed evidence từ SIM-06 (Isaac), resolve evidence refs, publish report.
+- Worker SIM-09 dùng builder này cho observations của `isaac/validator.py`; Product nhận qua `/validation-report`.
+- Chưa làm: evidence refs (MP4/screenshot/log), phụ thuộc capture của SIM-01/06.
 
 ## 10. Tests
 

@@ -6,7 +6,7 @@
 |---|---|
 | Track | `EX-SIM` |
 | Priority | `P0` |
-| Status | `TODO` |
+| Status | `IN_PROGRESS` |
 | Owner | Đức |
 | Target milestone | `M2/M3` |
 
@@ -62,7 +62,14 @@ Không sửa scene/product/reconstruction internals. Shared contract change cầ
 
 1. Thiết kế CLI wrapper riêng biệt cho `simulation-worker` (validation) và `evaluation-runner` (benchmark).
 2. Áp dụng quy tắc ranh giới tiến trình (process boundary), đảm bảo worker thực thi độc lập và giao tiếp qua file artifacts/status JSON.
-3. Assignee điền files, runtime command, failure handling và proof sau inspect. Không tự khóa policy còn mở.
+3. `simulation-worker validate`: `python -m src.services.simulation.worker validate --package <zip> --out report.json
+   [--pairs pairs.json] [--isaac-python <isaac>/python.sh]`. Giải nén gói từ `/simulation-package/download`, kiểm
+   `scene.usda` đúng `entrypoint_usd.artifact_checksum`, chạy `isaac/validator.py` trong process Isaac, đóng gói bằng
+   SIM-07 `build_validation_report`. Không có Isaac → mọi check ERROR, `isaac_sim = UNVERIFIED (...)`.
+4. `evaluation-runner run`: `python -m eval.runner ev-path --validation-report ... --candidate ... --labels ...
+   --reference ... --out ...`; nhãn phải khớp checksum của reference. Worker validation không import `eval/`.
+5. PRODUCT nhận report qua `POST /jobs/{job_id}/validation-report` (Studio, quyền Editor) → `record_validation_report`;
+   ReviewPanel có ô nộp file khi gói ở `CANDIDATE_READY`. Chưa có dispatch tự động từ Product tới máy Isaac.
 
 ## 10. Tests
 
@@ -81,7 +88,13 @@ Ghi rõ local/mock proof khác real Isaac/GPU/locked-acceptance proof.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Evidence on 2026-11-23 (Isaac giả lập, chưa chạy runtime thật):
+
+- `pytest tests/test_simulation/test_simulation_worker.py`: 6 passed (PASS có runtime proof; không Isaac → ERROR +
+  UNVERIFIED; check/cặp thiếu → ERROR; gói sai byte bị từ chối; CLI; evaluation runner kiểm checksum nhãn).
+- `pytest tests/test_api/test_validation_submit.py`: 2 passed (report vào READY_FOR_REVIEW; nộp lại 409; sai gói 409;
+  sửa nội dung 422).
+- `vitest tests/review-panel.test.tsx`: 9 passed (nộp file report từ ReviewPanel).
 
 Expected evidence:
 

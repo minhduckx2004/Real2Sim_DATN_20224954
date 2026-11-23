@@ -6,7 +6,7 @@
 |---|---|
 | Track | `EX-SIM` |
 | Priority | `P0` |
-| Status | `TODO` |
+| Status | `IN_PROGRESS` |
 | Owner | Đức |
 | Target milestone | `M1/M2/M4` |
 
@@ -80,7 +80,13 @@ fallback khi native không chạy trong locked Isaac runtime; ghi rõ lý do đ�
 2. Khởi tạo robot footprint và sensor listeners (contact, collision, raycast).
 3. Thực thi validation run loop cho từng Start–Goal pair; ghi nhận trạng thái CLEAR/BLOCKED/ERROR.
 4. Ghi video replay bằng native capture (hoặc `RecordVideo` fallback) và publish artifact.
-5. Assignee điền files, runtime command, failure handling và proof sau inspect. Không tự khóa policy còn mở.
+5. Bản hiện tại (2026-11-23): `src/services/simulation/isaac/validator.py`, chạy bằng `<isaac>/python.sh`, headless.
+   ISAAC_LOAD (mở stage), PHYSICS_STEP (N bước, toạ độ rigid body hữu hạn), OBJECT_SETTLE (không rơi xuyên sàn
+   > 0.5 m, không trôi > 2 m); path_results bằng `sweep_sphere_closest` dọc đoạn Start→Goal. Ghi `observations.json`
+   cho worker SIM-09.
+   - Khác plan: dùng Isaac Sim trực tiếp (không IsaacLab `UsdFileCfg`) và khối cầu bán kính robot thay cho footprint
+     robot + sensor; chưa có bước 4 (capture MP4). Cần quyết định có giữ cách này cho P0 không.
+   - Ngưỡng rơi/trôi và danh sách cặp Start-Goal bắt buộc chưa có authority; đang là mặc định trong script.
 
 ## 10. Tests
 
@@ -108,7 +114,8 @@ Ghi rõ local/mock proof khác real Isaac/GPU/locked-acceptance proof.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+2026-11-23: code viết xong, **chưa chạy trên Isaac**. API `omni.physx` (`get_rigidbody_transformation`,
+`sweep_sphere_closest`) và `isaacsim.SimulationApp` viết theo tài liệu Isaac Sim 4.x/5.x; cần SIM-01 xác nhận trên máy RTX.
 
 Expected evidence:
 
