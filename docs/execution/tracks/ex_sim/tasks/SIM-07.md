@@ -6,8 +6,8 @@
 |---|---|
 | Track | `EX-SIM` |
 | Priority | `P0` |
-| Status | `TODO` |
-| Owner | Đạt |
+| Status | `IN_PROGRESS` |
+| Owner | Đức |
 | Target milestone | `M2/M4` |
 
 ## 2. Goal
@@ -60,7 +60,15 @@ Research systems chỉ là references trừ khi change control chấp nhận run
 
 ## 9. Implementation Plan
 
-Assignee điền files, runtime command, failure handling và proof sau inspect. Không tự khóa policy còn mở.
+- `src/services/simulation/validation/report.py`: `build_validation_report()` nhận checks/path_results
+  đã quan sát, kiểm đủ check bắt buộc và đúng tập cặp Start-Goal đã cấu hình, tính
+  `overall_result`, niêm phong `report_checksum`. `verify_validation_report()` cho PRODUCT kiểm
+  checksum, candidate binding và `overall_result`.
+- `overall_result`: check ERROR/FAIL theo `evaluate_blocking_result`; nếu check PASS mà có path
+  `ERROR` thì `ERROR`; `BLOCKED` là quan sát, không phải lỗi.
+- Open policy: contract §3.9 chưa khóa thứ tự FAIL/ERROR giữa checks và paths; thứ tự hiện tại
+  theo fixture `failed_validation_report.json`. Danh sách `required_check_ids` chưa khóa; caller truyền vào.
+- Chưa làm: lấy observed evidence từ SIM-06 (Isaac), resolve evidence refs, publish report.
 
 ## 10. Tests
 
@@ -84,7 +92,11 @@ Ghi rõ local/mock proof khác real Isaac/GPU/locked-acceptance proof.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Evidence on 2026-11-23 (local/mock, chưa chạy Isaac):
+
+- `python -m pytest tests/test_simulation/test_validation_report.py -q`: pass (roundtrip, candidate binding,
+  ERROR/FAIL không thành PASS, thiếu check/cặp bị từ chối, 2 fixture hiện có qua `verify_validation_report`).
+- `python -m pytest tests/test_simulation -q`: 71 passed, 1 skipped.
 
 Expected evidence:
 
