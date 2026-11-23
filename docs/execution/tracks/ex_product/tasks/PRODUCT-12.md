@@ -6,7 +6,7 @@
 |---|---|
 | Track | `EX-PRODUCT` |
 | Priority | `P0` |
-| Status | `TODO` |
+| Status | `IN_PROGRESS` |
 | Owner | Đức |
 | Target milestone | `M3/M5` |
 
@@ -58,7 +58,13 @@ P0 không tự mở rộng sang advanced scheduler, multi-tenant platform hoặc
 
 ## 9. Implementation Plan
 
-Assignee điền files, API/UI flow, state ownership, failure handling và proof sau inspect. Không đổi scope.
+- Luồng demo: upload → REC worker (GPU) → objectify SCENE → sửa scene trong Studio → Tạo gói mô phỏng →
+  tải zip → `simulation-worker validate` trên máy có Isaac → nộp `validation_report.json` ở ReviewPanel →
+  Reviewer duyệt → phát hành tự niêm phong.
+- Bằng chứng lineage: `python -m scripts.demo.e2e_lineage --job-id <job> --out <file>` kiểm job manifest →
+  SceneIR → candidate → ValidationReport (Isaac thật) → ApprovalRecord → ReleaseManifest cùng checksum; mã thoát 1
+  và liệt kê mắt xích đứt nếu thiếu. Không đọc dữ liệu evaluation-only.
+- Mốc gốc/khôi phục demo: `src/api/studio/demo.py`; export bundle: `scripts/demo/export_demo_bundle.py`.
 
 ## 10. Tests
 
@@ -83,7 +89,11 @@ Tách fixture/mock/API/browser proof khỏi real-worker Product E2E acceptance.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Evidence on 2026-11-23 (local, Isaac giả lập; chưa có demo thật):
+
+- `pytest tests/integration/test_sim_worker_to_release.py`: 2 passed — gói zip thật của Product → worker → report →
+  APPROVE → RELEASED, `e2e_lineage.collect` complete; report không có Isaac thì DRAFT và lineage báo thiếu Isaac thật.
+- Chưa có: chạy REC/SCENE thật trên GPU, Isaac thật, video/screenshot browser, nhãn đường backup/precomputed.
 
 Expected evidence:
 
