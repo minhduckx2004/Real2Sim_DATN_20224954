@@ -752,6 +752,16 @@ export async function submitReviewDecision(
   );
 }
 
+/** Nộp ValidationReport do `simulation-worker validate` (máy có Isaac) tạo cho gói hiện tại; mỗi gói một lần. */
+export async function submitValidationReport(jobId: string, reportJson: string): Promise<ReviewStateView> {
+  return parseReviewState(
+    await apiFetch<unknown>(`${API}/jobs/${encodeURIComponent(jobId)}/validation-report`, {
+      method: "POST",
+      body: reportJson,
+    }),
+  );
+}
+
 export async function retryReleaseSeal(jobId: string): Promise<ReviewStateView> {
   return parseReviewState(
     await apiFetch<unknown>(`${API}/jobs/${encodeURIComponent(jobId)}/release-seal`, { method: "POST" }),

@@ -71,6 +71,23 @@ describe("ReviewPanel", () => {
     });
   });
 
+  it("gói chờ validation: nộp file ValidationReport của simulation-worker, panel chuyển sang chờ duyệt", async () => {
+    vi.mocked(global.fetch)
+      .mockResolvedValueOnce(reply(state("CANDIDATE_READY", { validation: null, warning_ids: [] })))
+      .mockResolvedValueOnce(reply(state("READY_FOR_REVIEW")));
+    render(<ReviewPanel jobId="job-a" sceneRevision="rev-004" />);
+    const input = await screen.findByLabelText(/Nộp ValidationReport/);
+    const report = JSON.stringify({ candidate_checksum: CANDIDATE, report_checksum: REPORT });
+    fireEvent.change(input, { target: { files: [new File([report], "validation_report.json", { type: "application/json" })] } });
+    await waitFor(() => expect(vi.mocked(global.fetch)).toHaveBeenCalledTimes(2));
+    const [url, init] = vi.mocked(global.fetch).mock.calls[1]!;
+    expect(String(url)).toContain("/api/v1/jobs/job-a/validation-report");
+    expect((init as RequestInit).method).toBe("POST");
+    expect((init as RequestInit).body).toBe(report);
+    expect(await screen.findByRole("button", { name: "Yêu cầu sửa" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Nộp ValidationReport/)).toBeNull();
+  });
+
   it("từ chối cần lý do; chưa có báo cáo thì chỉ hiện lý do chặn", async () => {
     vi.mocked(global.fetch).mockResolvedValueOnce(reply(state("READY_FOR_REVIEW")));
     render(<ReviewPanel jobId="job-a" sceneRevision="rev-004" />);

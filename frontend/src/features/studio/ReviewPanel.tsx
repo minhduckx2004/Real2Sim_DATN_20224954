@@ -16,6 +16,7 @@ import {
   releaseDownloadUrl,
   retryReleaseSeal,
   submitReviewDecision,
+  submitValidationReport,
   type ReviewStateView,
   type RevisionStatus,
 } from "@/lib/api/studio";
@@ -135,6 +136,22 @@ export function ReviewPanel({ jobId, sceneRevision, onState }: {
       )}
       {validation && state.isaac_runtime_proof !== true && (
         <Notice tone="ochre">Báo cáo này chưa có bằng chứng chạy Isaac Sim thật; đọc phần cảnh báo trong báo cáo trước khi quyết định.</Notice>
+      )}
+      {record.status === "CANDIDATE_READY" && (
+        <label className="flex flex-col gap-1 text-xs text-ink-muted">
+          Nộp ValidationReport (JSON) do simulation-worker tạo trên máy có Isaac Sim
+          <input
+            type="file"
+            accept="application/json,.json"
+            disabled={busy}
+            className="text-xs text-ink"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void run(async () => submitValidationReport(jobId, await file.text()));
+            }}
+          />
+        </label>
       )}
       {record.status === "READY_FOR_REVIEW" && !reviewer && <Notice tone="ochre">Chỉ Reviewer có quyền phê duyệt hoặc yêu cầu sửa. Bạn có thể xem báo cáo và bằng chứng của revision này.</Notice>}
       {record.status === "READY_FOR_REVIEW" && reviewer && (

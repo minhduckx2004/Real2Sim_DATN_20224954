@@ -14,10 +14,18 @@ from pydantic import BaseModel, ConfigDict
 from src.api import auth
 from src.api.studio import deps
 from src.models.contracts.release import ApprovalDecision
+from src.models.contracts.validation import ValidationReport
 from src.services.orchestration.auth import UserRecord
 from src.services.orchestration.auth.service import has_role
 from src.services.orchestration.projects import JobNotFoundError
-from src.services.orchestration.review.workflow import ReviewError, ReviewState, decide, review_state, seal_release
+from src.services.orchestration.review.workflow import (
+    ReviewError,
+    ReviewState,
+    decide,
+    record_validation_report,
+    review_state,
+    seal_release,
+)
 from src.services.orchestration.scene.errors import SceneNotAvailableError
 
 router = APIRouter()
@@ -69,6 +77,27 @@ def _review_error(error: ReviewError) -> HTTPException:
 @router.get("/jobs/{job_id}/review-state", response_model=ReviewState)
 def get_review_state(job_id: str) -> ReviewState:
     """Trạng thái duyệt của revision hiện tại, kèm gói/báo cáo/quyết định/bản phát hành làm căn cứ."""
+    return _state(job_id)
+
+
+@router.post("/jobs/{job_id}/validation-report", response_model=ReviewState)
+def post_validation_report(job_id: str, report: ValidationReport, request: Request) -> ReviewState:
+    """Nhận report của `simulation-worker validate` (SIM-09) cho gói hiện tại; mỗi gói một report, không ghi đè."""
+    _state(job_id)
+    try:
+        reference = record_validation_report(deps.registry(), job_id, report)
+    except ReviewError as error:
+        raise _review_error(error) from error
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
+    user = auth.current_user(request)
+    if user is not None:
+        auth.auth_service().audit(
+            user.user_id,
+            "validation.submit",
+            job_id,
+            {"candidate_checksum": report.candidate_checksum, "report_checksum": reference.artifact_checksum},
+        )
     return _state(job_id)
 
 
