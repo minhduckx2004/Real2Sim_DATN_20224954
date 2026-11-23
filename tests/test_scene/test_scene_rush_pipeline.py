@@ -8,6 +8,7 @@ import pytest
 from src.models.contracts.artifacts import ArtifactRef, ProductArtifactRef
 from src.models.contracts.coordinates import Transform
 from src.models.contracts.identity import verify_content_checksum
+from src.models.contracts.validation import RuleResult
 from src.services.orchestration.artifacts import ArtifactResolver, sha256_bytes
 from src.services.scene.association.baseline import associate_masks
 from src.services.scene.bundle_consumer import load_reconstruction_bundle
@@ -34,6 +35,9 @@ from src.services.scene.extraction.deterministic import extract_fixture_masks
 from src.services.scene.publisher import build_scene_ir
 from src.services.scene.worker import main as scene_worker_main
 from src.services.scene.worker import run_fixture_scene_worker
+from src.services.simulation.enrichment.service import enrich_scene_physics
+from src.services.simulation.preflight.engine import run_preflight
+from src.services.simulation.usd.builder import CandidateBuildRequest, build_candidate_package
 
 FIXTURES = Path(__file__).parents[2] / "fixtures"
 STORE = FIXTURES / "artifact_store"
@@ -173,6 +177,28 @@ def test_scene_worker_outputs_valid_scene_ir(tmp_path: Path) -> None:
     assert resolver.require(result.scene_ir_ref).is_file()
     assert result.stage_artifacts[0].stage_id == "ST-SCENE-DECOMPOSE"
     verify_content_checksum(result.scene_ir, "scene_ir_checksum")
+
+
+def test_scene_worker_scene_ir_is_consumed_by_ex_sim(tmp_path: Path) -> None:
+    """Generated EX-SCENE SceneIR can enter the EX-SIM preflight and packaging path."""
+    reference, resolver = _stage_bundle(tmp_path)
+    result = run_fixture_scene_worker(reference, resolver)
+    assert result.scene_ir is not None
+
+    physics_scene = enrich_scene_physics(result.scene_ir)
+    report = run_preflight(physics_scene)
+    package = build_candidate_package(
+        CandidateBuildRequest(
+            scene=physics_scene,
+            preflight_report=report,
+            job_manifest_checksum="sha256:" + "1" * 64,
+            output_dir=tmp_path / "candidate",
+        )
+    )
+
+    assert report.blocking_result == RuleResult.PASS
+    assert package.candidate_manifest.scene_ir_checksum == physics_scene.scene_ir_checksum
+    assert (tmp_path / "candidate" / "scene.usda").is_file()
 
 
 def test_scene_worker_cli_outputs_published_ref(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

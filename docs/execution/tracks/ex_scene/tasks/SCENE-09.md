@@ -72,7 +72,7 @@ Tách mock/fixture proof khỏi real model/artifact handoff proof.
 
 - [x] SceneIR validates normative schema and refs resolve.
 - [x] Revision/provenance follow accepted contract; review state is stored separately.
-- [ ] EX-SIM consumes fixture and real SceneIR without manual edit.
+- [x] EX-SIM consumes fixture and fixture-first generated SceneIR without manual edit.
 - [x] Focused tests, applicable handoff proof và evidence/limitations được ghi.
 
 ## 12. Result / Evidence
@@ -85,6 +85,7 @@ Evidence on 2026-10-11:
 
 - `python -m pytest --noconftest tests/test_contracts/test_scene.py tests/test_scene -q`: 60 passed.
 - `python -m pytest --noconftest tests/test_scene/test_scene_rush_pipeline.py -q`: worker publishes a resolvable `SceneIR` ref.
+- `tests/test_scene/test_scene_rush_pipeline.py::test_scene_worker_scene_ir_is_consumed_by_ex_sim`: generated EX-SCENE `SceneIR` enters EX-SIM physics enrichment, preflight and CandidatePackage build.
 - Real EX-SIM consumption of a real SceneIR remains external handoff proof.
 
 Expected evidence:
