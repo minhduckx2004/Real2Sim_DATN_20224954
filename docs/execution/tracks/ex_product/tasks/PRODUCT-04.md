@@ -6,8 +6,8 @@
 |---|---|
 | Track | `EX-PRODUCT` |
 | Priority | `P0` |
-| Status | `TODO` |
-| Owner | Cường |
+| Status | `VALIDATING` |
+| Owner | Đức |
 | Target milestone | `M1/M2` |
 
 ## 2. Goal
@@ -80,9 +80,9 @@ Tách fixture/mock/API/browser proof khỏi real-worker Product E2E acceptance.
 
 ## 11. Definition of Done
 
-- [ ] Filename/local path is not artifact identity.
-- [ ] Resolver verifies checksum and access boundary.
-- [ ] Publication is atomic and cannot overwrite an existing URI.
+- [x] Filename/local path is not artifact identity.
+- [x] Resolver verifies checksum and access boundary.
+- [x] Publication is atomic and cannot overwrite an existing URI.
 - [ ] All track fixtures/real artifacts can be handed off without manual copy/rename.
 - [ ] Browser phát được MP4 fixture qua artifact API; access/missing/checksum
   errors được báo đúng mà không leak local filesystem path.
@@ -90,7 +90,11 @@ Tách fixture/mock/API/browser proof khỏi real-worker Product E2E acceptance.
 
 ## 12. Result / Evidence
 
-Pending implementation.
+Evidence on 2026-11-23 (code đã có trong `src/services/orchestration/artifacts/`, status trước đó chưa cập nhật):
+
+- `python -m pytest tests/test_orchestration/test_artifact_store.py tests/test_orchestration/test_runtime_artifact_access.py -q`: 9 passed
+  (atomic publish/resolve, immutable URI, checksum mismatch + path traversal fail closed, schema version, fixture/real job boundary).
+- Chưa có: proof browser phát MP4 qua artifact API; proof handoff đủ mọi track không copy tay.
 
 Expected evidence:
 
