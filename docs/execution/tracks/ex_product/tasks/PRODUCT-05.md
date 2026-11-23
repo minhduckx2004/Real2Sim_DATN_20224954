@@ -7,7 +7,7 @@
 | Track | `EX-PRODUCT` |
 | Priority | `P0` |
 | Status | `DONE` |
-| Owner | Cường |
+| Owner | Đức |
 | Target milestone | `M1/M2` |
 
 ## 2. Goal

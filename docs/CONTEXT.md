@@ -1340,9 +1340,8 @@ Repository already has:
 .github/CODEOWNERS
 ```
 
-EX-REC/Integration Owner có GitHub handle `@awun0105`. Tên owner của ba track
-còn lại đã khóa (Đức, Đạt, Cường), nhưng GitHub handles chưa được cung cấp;
-giữ `TODO` trong CODEOWNERS, không tự đoán username.
+Từ 2026-11-23, Đức (`@overratedMD04`) là owner của cả bốn track và mọi vai trò
+dự án. CODEOWNERS do tổ chức quản lý; không tự sửa.
 
 Purpose:
 

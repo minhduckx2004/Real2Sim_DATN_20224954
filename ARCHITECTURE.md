@@ -172,10 +172,10 @@ Ownership:
 
 | Boundary | Owner |
 |---|---|
-| `src/services/reconstruction/`, `scripts/torwic/` | `EX-REC` — `@awun0105` |
+| `src/services/reconstruction/`, `scripts/torwic/` | `EX-REC` — Đức |
 | `src/services/scene/` | `EX-SCENE` — Đức |
-| `src/services/simulation/`, evaluation implementations under `eval/` | `EX-SIM` — Đạt |
-| `src/api/`, `src/services/orchestration/`, `frontend/` | `EX-PRODUCT` — Cường |
+| `src/services/simulation/`, evaluation implementations under `eval/` | `EX-SIM` — Đức |
+| `src/api/`, `src/services/orchestration/`, `frontend/` | `EX-PRODUCT` — Đức |
 | `src/models/contracts/`, `fixtures/` | Shared; producer và consumer cùng review |
 
 ### Placement rules

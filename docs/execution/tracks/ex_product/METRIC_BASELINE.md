@@ -1,6 +1,6 @@
 # EX-PRODUCT — Metric baseline tuần 1
 
-**Track Owner:** Cường.
+**Track Owner:** Đức.
 **Ngày đo:** 26/09/2026.
 **Nguồn yêu cầu:** [`TEAM_EXECUTION_PLAN.md`](../../TEAM_EXECUTION_PLAN.md) §5.4.1
 (dòng 254-261) và bảng metric ownership §7.2.1 (dòng 433-449).

@@ -39,9 +39,9 @@
 
 | Vai trò | Trách nhiệm | Người phụ trách |
 |---|---|---|
-| Chủ sở hữu sản phẩm (Product Owner) | Chốt phạm vi, mức ưu tiên và tiêu chí thành công | Cường |
-| Chủ trì kỹ thuật / Integration Owner | Xác nhận tính khả thi và các phụ thuộc kỹ thuật | `@awun0105` |
-| Chủ trì kiểm thử (QA/Validation Lead) | Chốt bộ dữ liệu đánh giá và bằng chứng nghiệm thu | Đạt |
+| Chủ sở hữu sản phẩm (Product Owner) | Chốt phạm vi, mức ưu tiên và tiêu chí thành công | Đức |
+| Chủ trì kỹ thuật / Integration Owner | Xác nhận tính khả thi và các phụ thuộc kỹ thuật | Đức |
+| Chủ trì kiểm thử (QA/Validation Lead) | Chốt bộ dữ liệu đánh giá và bằng chứng nghiệm thu | Đức |
 | Người phê duyệt phát hành (Release Approver) | Duyệt scene và bản phát hành MVP | Đức |
 
 ### 0.3 Quy ước mức độ yêu cầu (Requirement Language)

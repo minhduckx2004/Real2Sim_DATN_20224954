@@ -64,14 +64,14 @@ Scope sản phẩm vẫn lấy từ:
 
 | Track | Owner | Trách nhiệm chính |
 |---|---|---|
-| `EX-REC` | `@awun0105` | TorWIC preparation, RGB/LiDAR reconstruction |
+| `EX-REC` | Đức | TorWIC preparation, RGB/LiDAR reconstruction |
 | `EX-SCENE` | Đức | Object extraction, association, SceneObject, Scene IR |
-| `EX-SIM` | Đạt | Collider, OpenUSD, Isaac Sim, evaluation |
-| `EX-PRODUCT` | Cường | FastAPI, job orchestration, Web Studio, review/release |
+| `EX-SIM` | Đức | Collider, OpenUSD, Isaac Sim, evaluation |
+| `EX-PRODUCT` | Đức | FastAPI, job orchestration, Web Studio, review/release |
 
-Cross-project roles: Technical Lead / Integration Owner `@awun0105`; Product
-Owner Cường; QA / Validation Lead Đạt; Release Approver Đức. GitHub handles của
-Đức, Đạt và Cường còn `TBD`, không tự đoán trong CODEOWNERS.
+Cross-project roles: Technical Lead / Integration Owner, Product Owner,
+QA / Validation Lead và Release Approver đều do Đức (`@overratedMD04`) giữ từ
+2026-11-23.
 
 Không dùng tên Track A/B/C/D vì [`DATASET_PLAYBOOK.md`](../DATASET_PLAYBOOK.md) đã dùng các tên đó cho protocol đánh giá.
 

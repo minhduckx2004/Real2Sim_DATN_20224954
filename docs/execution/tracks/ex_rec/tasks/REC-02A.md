@@ -7,7 +7,7 @@
 | Track | `EX-REC` |
 | Priority | `P0` |
 | Status | `DONE` |
-| Owner | `@awun0105` |
+| Owner | Đức |
 | Stage | `ST-FRAME-EXTRACT` |
 | Target milestone | `M1` |
 

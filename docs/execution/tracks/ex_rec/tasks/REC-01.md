@@ -7,7 +7,7 @@
 | Track | `EX-REC` |
 | Priority | `P0` |
 | Status | `DONE` |
-| Owner | `@awun0105` |
+| Owner | Đức |
 | Target milestone | `M0/M1` |
 
 ## 2. Goal

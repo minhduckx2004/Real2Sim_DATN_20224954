@@ -14,7 +14,7 @@ Registered LiDAR → LiDARGeometryArtifact → conditional alignment/composition
 
 ## Ownership
 
-Track Owner: `@awun0105`.
+Track Owner: Đức.
 
 - `src/services/reconstruction/`
 - `scripts/torwic/` cho offline dataset preparation

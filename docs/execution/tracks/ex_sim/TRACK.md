@@ -12,7 +12,7 @@ prediction + locked references → EvaluationRunner → EvaluationReport
 
 ## Ownership
 
-Track Owner: Đạt. QA / Validation Lead: Đạt.
+Track Owner: Đức. QA / Validation Lead: Đức.
 
 - `src/services/simulation/`
 - evaluation implementations/protocols dưới `eval/`

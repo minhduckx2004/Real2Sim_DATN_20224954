@@ -10,7 +10,7 @@ integration gates.
 | EX-SIM | [ex_sim/TRACK.md](./ex_sim/TRACK.md) | physics `SceneIR`, `CandidatePackage`, reports |
 | EX-PRODUCT | [ex_product/TRACK.md](./ex_product/TRACK.md) | product lifecycle, approval và release |
 
-Owners: EX-REC `@awun0105`; EX-SCENE Đức; EX-SIM Đạt; EX-PRODUCT Cường.
+Owners: toàn bộ bốn track (EX-REC, EX-SCENE, EX-SIM, EX-PRODUCT) do Đức phụ trách từ 2026-11-23.
 
 ## Hiện trạng trên `develop` (2026-09-29)
 

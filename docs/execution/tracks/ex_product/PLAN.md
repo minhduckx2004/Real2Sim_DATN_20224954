@@ -1,6 +1,6 @@
 # EX-PRODUCT — Kế hoạch thực hiện theo milestone
 
-**Track Owner:** Cường.
+**Track Owner:** Đức.
 **Cập nhật lần cuối:** 29/09/2026 (xem §6).
 
 File này ghi thứ tự thực hiện và trạng thái từng task của `EX-PRODUCT` theo

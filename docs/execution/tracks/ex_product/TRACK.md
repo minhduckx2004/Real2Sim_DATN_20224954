@@ -11,7 +11,7 @@ User → Web/API → REC → SCENE → SIM → review → exact-candidate releas
 
 ## Ownership
 
-Track Owner / Product Owner: Cường.
+Track Owner / Product Owner: Đức.
 
 - `src/api/`
 - `src/services/orchestration/`

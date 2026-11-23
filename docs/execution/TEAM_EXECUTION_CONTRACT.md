@@ -49,16 +49,17 @@ Foundation ownership:
 
 | Role | Owner |
 |---|---|
-| `EX-REC` Owner | `@awun0105` |
+| `EX-REC` Owner | Đức |
 | `EX-SCENE` Owner | Đức |
-| `EX-SIM` Owner | Đạt |
-| `EX-PRODUCT` Owner | Cường |
-| Technical Lead / Integration Owner | `@awun0105` |
-| Product Owner | Cường |
-| QA / Validation Lead | Đạt |
+| `EX-SIM` Owner | Đức |
+| `EX-PRODUCT` Owner | Đức |
+| Technical Lead / Integration Owner | Đức |
+| Product Owner | Đức |
+| QA / Validation Lead | Đức |
 | Release Approver | Đức |
 
-GitHub handles của Đức, Đạt và Cường chưa được cung cấp; CODEOWNERS phải để
+Từ 2026-11-23, Đức (`@overratedMD04`) tiếp nhận toàn bộ dự án và giữ mọi vai trò trên.
+CODEOWNERS phải để
 `TODO`, không tự suy đoán handle.
 
 ---
@@ -88,10 +89,10 @@ EX-PRODUCT
 
 | Module | Owner |
 |---|---|
-| Reconstruction + TorWIC product preparation | `EX-REC` — `@awun0105` |
+| Reconstruction + TorWIC product preparation | `EX-REC` — Đức |
 | Object/Scene Core/Scene IR | `EX-SCENE` — Đức |
-| Collider/OpenUSD/Isaac/Evaluation | `EX-SIM` — Đạt |
-| FastAPI/Web/Jobs/Review/Release | `EX-PRODUCT` — Cường |
+| Collider/OpenUSD/Isaac/Evaluation | `EX-SIM` — Đức |
+| FastAPI/Web/Jobs/Review/Release | `EX-PRODUCT` — Đức |
 | Shared contracts/fixtures | producer + consumer review |
 
 Cross-module change phải có owner review.

@@ -7,7 +7,7 @@
 | Track | `EX-SIM` |
 | Priority | `P0` |
 | Status | `DONE` |
-| Owner | Đạt |
+| Owner | Đức |
 | Target milestone | `M2/M3` |
 
 ## 2. Goal
