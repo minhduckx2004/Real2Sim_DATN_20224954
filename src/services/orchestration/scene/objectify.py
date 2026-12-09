@@ -14,6 +14,7 @@ chạy lại cho job cũ). Thiếu runtime hoặc một provider lỗi → ném 
 import hashlib
 import json
 import logging
+import os
 import subprocess
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -36,6 +37,7 @@ from src.models.contracts.scene import (
     SceneObjectOrigin,
     SceneObjectState,
 )
+from src.services.orchestration.processing.capability import ram_available_gb
 from src.services.orchestration.projects.registry import ProjectRegistry
 from src.services.reconstruction import camera_views, metric_visual_master, package_splat
 from src.services.scene.decomposition import gaussian_split
@@ -58,6 +60,19 @@ _CROP_MARGIN_M = 6.0
 _CROP_Z = (-0.5, 4.0)
 _MAX_OBJECTS = 60
 _IDENTITY = (0.0, 0.0, 0.0, 1.0)
+#: RAM một tiến trình CoACD cần (numpy, trimesh, coacd và một vật).
+# ponytail: ước lượng 0,5 GB/tiến trình, chưa đo theo kích thước vật. Máy dùng chung RAM (laptop chạy WSL/Docker)
+# mà mở `cores − 1` tiến trình thì Windows hết bộ nhớ ảo, tiến trình con chết lúc khởi động và pool treo.
+_CONVEX_WORKER_GB = 0.5
+
+
+def convex_workers(objects: int, available_gb: float | None, cores: int) -> int:
+    """Số tiến trình CoACD: không quá số vật, số nhân trừ 1 và phần RAM còn trống; ít nhất 1."""
+    limit = min(objects, cores - 1)
+    if available_gb is not None:
+        limit = min(limit, int(available_gb / _CONVEX_WORKER_GB))
+    return max(1, limit)
+
 
 Publish = Callable[[ProductArtifactRef, bytes], ProductArtifactRef]
 
@@ -205,7 +220,8 @@ def objectify(
                 "output_glb": str(workspace / f"object_{part.index:03d}.glb"),
             }
             for part in parts
-        ]
+        ],
+        "config": {"workers": convex_workers(len(parts), ram_available_gb(), os.cpu_count() or 2)},
     }
     inpaint_request = {
         "background_ply": str(workspace / "background.ply"),

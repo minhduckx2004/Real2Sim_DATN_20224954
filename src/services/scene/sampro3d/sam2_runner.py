@@ -79,6 +79,18 @@ def visible_points(points: np.ndarray, view: dict, cell: int, tolerance: float) 
     return kept, pixels
 
 
+#: VRAM một prompt cần khi predict, theo số pixel ảnh (mask trả về ở độ phân giải đầy đủ chiếm phần lớn).
+# ponytail: đo trên SAM2.1 tiny, ảnh 1280×720, autocast fp16 (~26 MB/prompt). Chỉ dùng 1/4 VRAM còn trống:
+# driver Windows (WDDM) không cấp hết phần `mem_get_info` báo trống, trình duyệt mở viewer 3D cũng giành VRAM,
+# và model lớn hơn tốn thêm. Không bắt OOM rồi thử lại: trên Windows cuBLAS hỏng sau OOM.
+_PREDICT_BYTES_PER_PIXEL = 28
+
+
+def fitting_batch(requested: int, spare_bytes: int, pixels: int) -> int:
+    """Số prompt mỗi lượt vừa với 1/4 VRAM còn trống, không vượt `requested`, ít nhất 1."""
+    return max(1, min(requested, int(spare_bytes // 4 // (_PREDICT_BYTES_PER_PIXEL * pixels))))
+
+
 def run(request: dict, output: Path) -> None:
     import torch
     from PIL import Image
@@ -106,8 +118,11 @@ def run(request: dict, output: Path) -> None:
         image = np.array(Image.open(view["image_path"]).convert("RGB"))
         with torch.inference_mode(), torch.autocast("cuda", dtype=torch.float16):
             predictor.set_image(image)
-            for start in range(0, len(prompt_rows), batch):
-                chunk = prompt_rows[start : start + batch]
+            free, _ = torch.cuda.mem_get_info()
+            spare = free + torch.cuda.memory_reserved() - torch.cuda.memory_allocated()
+            fitted = fitting_batch(batch, spare, image.shape[0] * image.shape[1])
+            for start in range(0, len(prompt_rows), fitted):
+                chunk = prompt_rows[start : start + fitted]
                 coords = pixels[[row for _, row in chunk]].astype(np.float32)[:, None, :]
                 masks, scores, _ = predictor.predict(
                     point_coords=coords, point_labels=np.ones((len(chunk), 1)), multimask_output=False

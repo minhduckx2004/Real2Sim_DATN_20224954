@@ -15,7 +15,12 @@ from src.services.orchestration.scene import objectify as scene_objectify
 from src.services.orchestration.scene import objectify_queue as scene_objectify_queue
 from src.services.orchestration.scene.errors import SceneRevisionConflictError
 from src.services.orchestration.scene.extraction import extract_scene
-from src.services.orchestration.scene.objectify import AWAITING_CHOICE, ObjectifyError, objectify_with_retry
+from src.services.orchestration.scene.objectify import (
+    AWAITING_CHOICE,
+    ObjectifyError,
+    convex_workers,
+    objectify_with_retry,
+)
 from src.services.orchestration.scene.objectify_queue import ObjectifyRequestError
 from tests.test_orchestration.test_finalize_flow import _confirmed
 from tests.test_orchestration.test_scene_extraction import _FIXTURE, _collision
@@ -239,3 +244,11 @@ def test_api_process_sees_revision_published_by_another_process(world, monkeypat
 
     # `other` đã giữ rev-001 trong bộ nhớ; lần đọc kế tiếp phải thấy rev-002 trên đĩa.
     assert other.current(job.job_id).scene.scene_revision == "rev-002"
+
+
+def test_convex_workers_fit_the_ram_left_on_a_shared_machine() -> None:
+    """Laptop còn 0,5 GB RAM thì chạy CoACD tuần tự; máy rảnh giữ số nhân − 1; không bao giờ quá số vật."""
+    assert convex_workers(59, 0.5, 20) == 1
+    assert convex_workers(59, 2.0, 20) == 4
+    assert convex_workers(59, 64.0, 20) == 19
+    assert convex_workers(3, None, 20) == 3

@@ -3,7 +3,14 @@
 Proposal được dựng tay (như kết quả SAM2) để kiểm logic gộp mà không cần GPU/torch.
 """
 
+import sys
+from contextlib import nullcontext
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+
 import numpy as np
+import pytest
+from PIL import Image
 
 from src.services.scene.geometric import GeometricConfig
 from src.services.scene.sampro3d.consolidate import (
@@ -14,7 +21,7 @@ from src.services.scene.sampro3d.consolidate import (
     select_prompts,
 )
 from src.services.scene.sampro3d.pipeline import candidates_from_instances
-from src.services.scene.sampro3d.sam2_runner import project, visible_points
+from src.services.scene.sampro3d.sam2_runner import fitting_batch, project, run, visible_points
 
 
 def _box(center: tuple[float, float, float], size: float, step: float = 0.05) -> np.ndarray:
@@ -106,3 +113,58 @@ def test_projection_and_zbuffer_occlusion() -> None:
     near, far, behind = [0.0, 0.0, 1.0], [0.0, 0.0, 3.0], [0.0, 0.0, -1.0]
     kept, _ = visible_points(np.array([near, far, behind]), view, cell=4, tolerance=0.1)
     assert kept.tolist() == [0]  # điểm xa bị che, điểm sau camera bị loại
+
+
+def test_small_gpu_still_segments_every_prompt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """GPU 4 GB không chứa nổi 64 prompt một lượt: runner chọn batch vừa VRAM trống thay vì để SAM2 hết bộ nhớ."""
+
+    class OutOfMemoryError(RuntimeError):
+        pass
+
+    class Predictor:
+        def __init__(self, model: object) -> None:
+            self.shape = (0, 0)
+
+        def set_image(self, image: np.ndarray) -> None:
+            self.shape = image.shape[:2]
+
+        def predict(self, point_coords: np.ndarray, point_labels: np.ndarray, multimask_output: bool) -> tuple:
+            if len(point_coords) > 2:
+                raise OutOfMemoryError
+            count = len(point_coords)
+            return np.ones((count, 1, *self.shape)), np.full((count, 1), 0.9), None
+
+        def reset_predictor(self) -> None:
+            pass
+
+    torch = SimpleNamespace(
+        OutOfMemoryError=OutOfMemoryError,
+        inference_mode=nullcontext,
+        autocast=lambda *args, **kwargs: nullcontext(),
+        float16=None,
+        cuda=SimpleNamespace(
+            mem_get_info=lambda: (1_792_000, 4_000_000_000), memory_reserved=lambda: 0, memory_allocated=lambda: 0
+        ),
+    )
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "sam2", ModuleType("sam2"))
+    monkeypatch.setitem(sys.modules, "sam2.build_sam", SimpleNamespace(build_sam2=lambda *args, **kwargs: object()))
+    monkeypatch.setitem(sys.modules, "sam2.sam2_image_predictor", SimpleNamespace(SAM2ImagePredictor=Predictor))
+    points = np.array([[x, 0.0, 2.0] for x in (-0.8, -0.4, 0.0, 0.4, 0.8)])
+    np.savez(tmp_path / "points.npz", points=points, prompts=np.arange(5))
+    Image.new("RGB", (100, 80)).save(tmp_path / "view.png")
+    view = {"center": [0, 0, 0], "rotation_xyzw": [0, 0, 0, 1], "model": "PINHOLE", "parameters": [100, 100, 50, 40]}
+    request = {
+        "points_npz": str(tmp_path / "points.npz"),
+        "config": "c",
+        "checkpoint": "k",
+        "zbuffer_cell_px": 4,
+        "depth_tolerance_m": 0.1,
+        "batch": 64,
+        "views": [{**view, "width": 100, "height": 80, "image_path": str(tmp_path / "view.png")}],
+    }
+    run(request, tmp_path / "result.npz")
+    result = np.load(tmp_path / "result.npz")
+    assert sorted(result["prompt"].tolist()) == [0, 1, 2, 3, 4]
+    assert result["offsets"].tolist() == [0, 5, 10, 15, 20, 25]  # mỗi mask phủ đủ 5 điểm nhìn thấy
+    assert fitting_batch(64, 8_000_000_000, 1280 * 720) == 64  # GPU lớn giữ nguyên batch yêu cầu
