@@ -146,15 +146,27 @@ def test_video_prepares_quality_privacy_and_strided_frame_set(tmp_path: Path) ->
         StageId.PRIVACY_GATE,
         StageId.FRAME_EXTRACT,
     ]
-    # 12 frame, thời lượng 11/6 s × 2 fps → 4 frame mong muốn → cửa sổ 3 frame.
+    # 12 frame ở 6 fps dài 2 s (gồm cả frame cuối) × 2 fps → 4 frame mong muốn → cửa sổ 3 frame.
     assert result.selected_frame_count == 12 and result.frame_stride == 3
-    assert result.video_duration_seconds is not None and 1.8 < result.video_duration_seconds < 1.9
+    assert result.video_duration_seconds is not None and abs(result.video_duration_seconds - 2.0) < 1e-6
     frames = FrameSetResolver(resolver.require, resolver.require).load(result.frame_set_ref)
     ids = [frame.frame_id for frame in frames.frames]
     assert len(ids) == 4 and all(window * 3 <= frame_id < window * 3 + 3 for window, frame_id in enumerate(ids))
     # Retry cùng job publish lại đúng bytes → idempotent, không kẹt ArtifactAlreadyExists.
     again = preparer.run(request)
     assert again.frame_set_ref == result.frame_set_ref
+
+
+def test_sample_fps_at_source_rate_keeps_every_frame(tmp_path: Path) -> None:
+    """Xin đúng fps gốc thì không được bỏ nửa số frame vì tính thiếu thời lượng frame cuối."""
+    preparer, _, store = _preparer(tmp_path)
+    manifest_ref = _publish_input(store, _video(tmp_path, "testsrc2=duration=2:size=32x24:rate=6"), _ATTESTED)
+    request = PrepareInputRequest(
+        job_id=JOB, input_manifest_ref=manifest_ref, quality_profile=_profile(), sample_fps=6, max_frames=50
+    )
+    result = preparer.run(request)
+    assert result.error is None and result.selected_frame_count == 12
+    assert result.frame_stride == 1 and result.extracted_frame_count == 12
 
 
 def test_missing_attestation_stops_at_privacy_without_frames(tmp_path: Path) -> None:

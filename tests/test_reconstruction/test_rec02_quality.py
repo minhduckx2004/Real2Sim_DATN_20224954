@@ -13,7 +13,7 @@ from src.models.contracts.identity import canonical_content_checksum, verify_con
 from src.models.contracts.manifests import InputManifest, PrivacyInspectionScope, PrivacyResult
 from src.services.orchestration.artifacts.store import ArtifactResolver, FilesystemArtifactStore
 from src.services.reconstruction.rgb.frames.manifest_frames import RGBManifestFrameAdapter, RGBManifestFrameSelection
-from src.services.reconstruction.rgb.preflight.ffmpeg_probe import FFmpegProbeError, FFmpegRGBProbe
+from src.services.reconstruction.rgb.preflight.ffmpeg_probe import FFmpegProbeError, FFmpegRGBProbe, _filter_path
 from src.services.reconstruction.rgb.preflight.privacy import (
     PrivacyDispatchProof,
     PrivacyInspectionEvidence,
@@ -450,3 +450,27 @@ def test_corrupt_png_fails_structural_gate(tmp_path: Path) -> None:
     with pytest.raises(RGBValidationError) as error:
         RGBQualityValidator(FFmpegRGBProbe()).validate(_request(frames, _profile()))
     assert error.value.code == "RGB_DECODE_FAILED"
+
+
+def test_filter_output_path_keeps_windows_drive_colon() -> None:
+    """`C:` không được tách thành option filtergraph, nếu không video upload trên Windows luôn RGB_DECODE_FAILED."""
+    assert _filter_path(Path("C:/Temp/rec02/blur.txt")) == r"'C\:/Temp/rec02/blur.txt'"
+    assert _filter_path(Path("/tmp/rec02/blur.txt")) == "'/tmp/rec02/blur.txt'"
+
+
+def test_png_probe_sequence_copies_when_symlinks_are_not_allowed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows không có quyền symlink vẫn phải đo được frame set PNG, với đúng bytes của frame gốc."""
+    frames = []
+    for index in range(2):
+        path = tmp_path / f"frame{index}.png"
+        path.write_bytes(bytes([index]) * 8)
+        frames.append(RGBFrameAsset(index, path, "sha256:" + "0" * 64))
+
+    def refuse(self: Path, target: Path) -> None:
+        raise OSError("A required privilege is not held by the client")
+
+    monkeypatch.setattr(Path, "symlink_to", refuse)
+    with FFmpegRGBProbe._sequence(tuple(frames)) as (_, directory):
+        assert [(directory / f"{i:06d}.png").read_bytes() for i in range(2)] == [f.path.read_bytes() for f in frames]

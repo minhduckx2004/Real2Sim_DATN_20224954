@@ -82,3 +82,24 @@ số liệu demo, không phải số liệu benchmark):
 lập** (job-ac2 lấy số đo từ LiDAR; job-1bb khai `user_measured` nhưng số đo cho ra đúng tỉ lệ của quỹ đạo tới 6 chữ số —
 INFERENCE: số đo lấy từ luồng điểm mẫu). Sai số đề xuất MoGe-2 mới là số độc lập; mới có một video nên chưa đủ để
 đặt ngưỡng.
+
+`aisle-cw-273-laptop-local` — job chỉ có video `job-402de84c8354` (Aisle_CW, 273 ảnh camera trái lấy cách 4 từ 1.092
+ảnh, video 4 fps; COLMAP 4.2.1 + Brush 0.3.0 đủ 30.000 bước trên laptop RTX 3050 4 GB). Video chứa cả frame held-out của
+benchmark split nên đây là số liệu demo, không phải benchmark. Frame `i` của video là ảnh `4i` của traversal: evaluator
+đọc `traj_gt.txt` đã lấy cách 4 dòng (thư mục tham chiếu `Aisle_CW_stride4`, `--start 0`), không sửa code.
+
+| Chỉ số | job-402de84c8354 |
+| --- | --- |
+| Frame đăng ký / chiều dài quỹ đạo | 273 / 79,9 m |
+| ATE (RMSE / trung vị / lớn nhất) | 24,4 / 21,2 / 61,4 cm |
+| RPE dịch chuyển / góc quay (trung vị) | 1,9 cm / 0,43° |
+| Tỉ lệ thật (đồng dạng SfM → ground truth) | 2,9986 m/đơn vị SfM |
+| Sai số đề xuất tỉ lệ tự động (MoGe-2, 60 ảnh) | +9,56% (đề xuất tự báo độ không chắc chắn 3,6%) |
+| Bề mặt lệch bản đồ chuẩn (trung vị) | 15,9 cm |
+| Precision / recall ở 10 cm | 30,1% / 7,0% |
+| PSNR / SSIM ảnh giữ lại của Brush (bước 30.000) | 26,97 dB / 0,901 |
+
+Sai số đề xuất MoGe-2 ở đoạn dài (+9,56%) lớn hơn nhiều so với hai job 50 frame ở trên (−0,24% và −0,11%) và nằm ngoài
+độ không chắc chắn đề xuất tự báo: con số đó chỉ phản ánh nhiễu giữa các ảnh, không gồm sai lệch có hệ thống của mô hình.
+Đề xuất vẫn cần người dùng đối chiếu bằng một số đo thật. Recall bề mặt cao hơn các lượt preview vì Brush train đủ bước.
+

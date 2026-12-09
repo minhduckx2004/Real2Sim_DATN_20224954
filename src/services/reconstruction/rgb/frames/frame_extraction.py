@@ -149,6 +149,14 @@ class FrameExtractionError(ValueError):
         )
 
 
+def _any_of(terms: list[str]) -> str:
+    """OR các điều kiện `select` thành cây cân bằng: FFmpeg 8 từ chối chuỗi hơn ~100 phép `+` nối tiếp."""
+    if len(terms) == 1:
+        return terms[0]
+    middle = len(terms) // 2
+    return f"({_any_of(terms[:middle])}+{_any_of(terms[middle:])})"
+
+
 class FFmpegFrameDecoder:
     """Một process boundary FFmpeg/ffprobe, không giữ private state của tool."""
 
@@ -201,7 +209,7 @@ class FFmpegFrameDecoder:
                     "FRAME_SELECTION_INVALID", "Frame selection must be ordered and unique", "Rerun extraction"
                 )
             script = output / "select.filter"
-            script.write_text("select=" + "+".join(f"eq(n\\,{frame_id})" for frame_id in frame_ids))
+            script.write_text("select=" + _any_of([f"eq(n\\,{frame_id})" for frame_id in frame_ids]))
             selection = ["-filter_script:v", str(script)]
         command = [
             self.ffmpeg,

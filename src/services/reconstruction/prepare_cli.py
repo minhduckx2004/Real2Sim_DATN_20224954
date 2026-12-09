@@ -106,7 +106,10 @@ class VideoInputPreparer:
         try:
             # PTS thật của video → thời lượng; lỗi PTS là lỗi của stage tách frame.
             timestamps = [float(value) for value in self.deps.decoder.timestamps(video.path)]
-            duration = max(0.0, timestamps[-1] - timestamps[0])
+            span = max(0.0, timestamps[-1] - timestamps[0])
+            # Khoảng PTS đầu→cuối thiếu thời gian hiển thị của frame cuối: N frame ở f fps dài N/f,
+            # không phải (N−1)/f. Thiếu phần này thì sample_fps = f/k cho stride k+1 thay vì k.
+            duration = span * len(timestamps) / (len(timestamps) - 1) if len(timestamps) > 1 else span
             wanted = target_frames(duration, request.sample_fps, request.max_frames)
             stride = frame_stride(len(quality.effective_reconstruction_frame_ids), wanted)
             extracted = extractor.execute(

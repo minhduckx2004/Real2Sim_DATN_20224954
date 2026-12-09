@@ -73,7 +73,32 @@ def resident_gb(pid: int, proc_root: Path = PROC_ROOT) -> float | None:
 
 def process_alive(pid: int, proc_root: Path = PROC_ROOT) -> bool:
     """Tiến trình cùng máy còn tồn tại hay không (dùng để bỏ giữ chỗ của worker đã chết)."""
+    if os.name == "nt" and not proc_root.is_dir():
+        return _windows_process_alive(pid)
     return (proc_root / str(pid)).is_dir()
+
+
+def _windows_process_alive(pid: int) -> bool:
+    """Windows không có `/proc`: hỏi kernel. Không chắc thì coi là còn sống; giữ chỗ vẫn hết hạn theo heartbeat.
+
+    Không dùng `os.kill(pid, 0)`: trên Windows lệnh đó gọi TerminateProcess.
+    """
+    import ctypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = ctypes.c_void_p  # HANDLE 64-bit, không để ctypes cắt về int
+    kernel32.GetExitCodeProcess.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong))
+    kernel32.CloseHandle.argtypes = (ctypes.c_void_p,)
+    handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return ctypes.get_last_error() == 5  # ERROR_ACCESS_DENIED: tiến trình có, thuộc user khác.
+    try:
+        code = ctypes.c_ulong()
+        if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+            return True
+        return code.value == 259  # STILL_ACTIVE
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 def any_process_inside(directory: Path, proc_root: Path = PROC_ROOT) -> bool | None:

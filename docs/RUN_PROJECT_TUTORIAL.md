@@ -87,6 +87,77 @@ Xem port hiện tại:
 make -f Makefile.studio status
 ```
 
+### Native trên Windows (laptop GPU NVIDIA, không Docker)
+
+Đã chạy thật trên laptop RTX 3050 4 GB, 16 GB RAM: video Aisle_CW 273 frame → COLMAP → Brush 30.000 bước → preview SOG,
+tổng khoảng 67 phút. Runtime scene (SAM2, gsplat, MoGe-2, usd-core) chạy được; Isaac Sim không chạy trên card 4 GB.
+
+Công cụ REC, giải nén vào một thư mục runtime `<runtime>` ngoài repo:
+
+| Công cụ | Bản đã chạy | Nguồn |
+| --- | --- | --- |
+| COLMAP | 4.2.1, có CUDA | release `colmap-x64-windows-cuda.zip` của `colmap/colmap` |
+| FFmpeg | 8.1 | `ffmpeg-n8.1-latest-win64-gpl-8.1.zip` của `BtbN/FFmpeg-Builds` |
+| Brush | 0.3.0 | release Windows của Brush (`brush_app.exe`) |
+| splat-transform | 3.6.6 | `npm install @playcanvas/splat-transform@3.6.6` trong `<runtime>/node` |
+
+File env: chép `scripts/gpu/studio.env.example` rồi đổi đường dẫn sang Windows. Giá trị JSON bọc nháy đơn:
+
+```bash
+DATABASE_URL=sqlite:///<runtime>/state/runtime.db
+ARTIFACT_ROOT=<runtime>/state/artifacts
+PRODUCT_WORKER_ROOT=<runtime>/state/workers
+PRODUCT_RUNTIME_MANIFEST=<runtime>/state/runtime_manifest.json
+AUTH_REQUIRED=false
+REC03_COLMAP_COMMAND='["<runtime>/colmap/bin/colmap.exe"]'
+REC04_BRUSH_COMMAND='["<runtime>/brush/brush_app.exe"]'
+REC04_SPLAT_MODULE_PATH=<runtime>/node/node_modules/@playcanvas/splat-transform/dist/index.mjs
+REC05_VOXEL_CLI=<runtime>/node/node_modules/@playcanvas/splat-transform/bin/cli.mjs
+```
+
+Chạy từ Git Bash ở thư mục repo, sau khi `source` file env (`set -a; source <file>; set +a`):
+
+```bash
+export PYTHONUTF8=1                     # không có thì output FFmpeg giải mã theo cp1252 và lỗi
+export PATH="<ffmpeg>/bin:$PATH"
+python -m scripts.gpu.make_runtime_manifest --out "$PRODUCT_RUNTIME_MANIFEST"
+python -m uvicorn src.main:app --host 127.0.0.1 --port 8000
+python -m src.services.orchestration.jobs.worker_cli
+cd frontend && REAL2SIM_API_URL=http://127.0.0.1:8000 npx next dev --port 3000
+```
+
+Runtime scene (pipeline v2, MoGe-2, LPIPS): gsplat chỉ có wheel Windows dựng sẵn cho Python 3.10 và torch 2.4, nên
+venv này khác bản ghim của `scripts/gpu/setup_scene_runtime.sh` (Linux, cần `nvcc`):
+
+```bash
+uv venv --python 3.10 <runtime>/scene_runtime
+PY=<runtime>/scene_runtime/Scripts/python.exe
+uv pip install --python $PY --index-url https://download.pytorch.org/whl/cu124 torch==2.4.1 torchvision==0.19.1
+uv pip install --python $PY "https://github.com/nerfstudio-project/gsplat/releases/download/v1.5.1/gsplat-1.5.1%2Bpt24cu124-cp310-cp310-win_amd64.whl"
+SAM2_BUILD_CUDA=0 uv pip install --python $PY --no-deps \
+  "sam-2 @ git+https://github.com/facebookresearch/sam2@2b90b9f5ceec907a1c18123530e92e794ad901a4" \
+  "moge @ git+https://github.com/microsoft/MoGe.git@b942f00bdc2a2a23ebb474fbe034d487e6dcceec" \
+  "utils3d @ git+https://github.com/EasternJournalist/utils3d.git@3fab839f0be9931dac7c8488eb0e1600c236e183"
+uv pip install --python $PY setuptools hydra-core iopath tqdm pillow coacd==1.0.14 scikit-image \
+  opencv-python-headless trimesh==5.1.0 usd-core==26.8 lpips==0.1.4 rich scipy huggingface_hub click
+```
+
+Trọng số và checksum giống `scripts/gpu/setup_scene_runtime.sh`. Đặt `PRODUCT_SCENE_RUNTIME_PYTHON`,
+`PRODUCT_SAM2_CHECKPOINT`, `PRODUCT_LAMA_CHECKPOINT`, `REC06_MOGE_PYTHON`, `REC06_MOGE_MODEL`,
+`REC04_BRUSH_LPIPS_PYTHON` trỏ vào venv và trọng số này. Kiểm runtime bằng
+`R2S_SCENE_RUNTIME_PYTHON=$PY pytest tests/test_simulation/test_hybrid_usd.py`.
+
+Giới hạn đã gặp:
+
+- Worker giữ job ở trạng thái chờ khi RAM trống thấp hơn ước lượng của job (laptop mở VS Code, trình duyệt, Docker
+  Desktop thường chỉ còn 1–2 GB trống). Đóng bớt ứng dụng trước khi xếp job.
+- COLMAP chạy SIFT trên CPU theo cấu hình hiện tại (`use_gpu: false`). SIFT GPU nhanh hơn khoảng 8 phút nhưng làm
+  Aisle_CW tách thành 4 model (số đo ở `docs/execution/RUNTIME_POLICY.md`).
+- Artifact REC-06 nằm dưới `jobs/<job>/rec06/<sha256>/<sha256>/`, nên đường dẫn thư mục state cần ngắn (khoảng 80 ký tự
+  trở xuống) nếu Windows chưa bật long paths; giới hạn mặc định là 260 ký tự.
+- Telemetry RAM theo tiến trình và việc dọn scratch của attempt khác đọc `/proc` và `fcntl`, nên trên Windows không đo
+  được RAM từng bước và scratch của attempt cũ được giữ lại.
+
 ## 4. Cài môi trường test local
 
 Trên Windows PowerShell:

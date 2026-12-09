@@ -170,6 +170,11 @@ class VisualProcess:
     @staticmethod
     def _kill_group(process: subprocess.Popen) -> None:
         """Kill/reap tool group, kể cả trainer con; race process vừa thoát là hợp lệ."""
+        if not hasattr(os, "killpg"):
+            # Windows không có process group POSIX; taskkill /T dừng cả cây con theo PPID.
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True, check=False)
+            process.wait()
+            return
         try:
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:

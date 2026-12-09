@@ -87,6 +87,12 @@ class PreviewCancelledError(RuntimeError):
 
 def _stop(process: subprocess.Popen) -> None:
     """Nhả cả COLMAP/Brush/FFmpeg con; không để GPU tiếp tục chạy sau khi cancel."""
+    if not hasattr(os, "killpg"):
+        # ponytail: Windows không có process group POSIX; taskkill /T dừng cây con theo PPID,
+        # nên con mồ côi của một leader đã thoát thì không bắt được (cần Job Object).
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True, check=False)
+        process.wait()
+        return
     # Leader có thể đã thoát nhưng children trong group vẫn đọc scratch/GPU.
     try:
         os.killpg(process.pid, signal.SIGTERM)

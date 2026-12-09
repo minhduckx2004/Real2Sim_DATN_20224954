@@ -3,6 +3,7 @@
 import json
 import math
 import re
+import shutil
 import statistics
 import subprocess
 import tempfile
@@ -16,6 +17,13 @@ _BLUR_LINE = re.compile(r"lavfi\.blur=([0-9.eE+-]+)")
 _LOCAL_MOTION = re.compile(r"\(LM\s+(-?\d+)\s+(-?\d+)\s+")
 
 
+def _filter_path(path: Path) -> str:
+    """Đường dẫn file làm giá trị option trong filtergraph: `C:` của Windows không bị hiểu là dấu tách option."""
+    # Mức filtergraph: bọc nháy đơn; mức option bên trong vẫn cần escape `:`.
+    escaped = path.as_posix().replace(":", "\\:")
+    return f"'{escaped}'"
+
+
 class FFmpegProbeError(ValueError):
     """RGB không decode được hoặc FFmpeg filter cần thiết thất bại."""
 
@@ -26,6 +34,7 @@ class FFmpegRGBProbe:
     def __init__(self, binary: str = "ffmpeg", timeout_sec: int = 1800) -> None:
         self.binary = binary
         self.timeout_sec = timeout_sec
+        self._ascii_option: bool | None = None
 
     def version(self) -> str:
         """Ghi version binary thực tế vào provenance phép đo."""
@@ -87,7 +96,7 @@ class FFmpegRGBProbe:
         """Decode toàn video qua cùng blur filter đã chuẩn hóa."""
         with tempfile.TemporaryDirectory(prefix="rec02_video_") as temp_name:
             output = Path(temp_name) / "blur.txt"
-            filt = self._filter_prefix(profile) + f",format=gray,blurdetect,metadata=print:file={output}"
+            filt = self._filter_prefix(profile) + f",format=gray,blurdetect,metadata=print:file={_filter_path(output)}"
             self._run(self._video_command(video, filt))
             scores = [float(match) for match in _BLUR_LINE.findall(output.read_text())]
         if not scores or any(not math.isfinite(score) for score in scores):
@@ -98,7 +107,7 @@ class FFmpegRGBProbe:
         """Đo visual transitions theo thứ tự video gốc."""
         with tempfile.TemporaryDirectory(prefix="rec02_video_") as temp_name:
             output = Path(temp_name) / "motion.trf"
-            filt = self._filter_prefix(profile) + f",format=yuv420p,vidstabdetect=result={output}"
+            filt = self._filter_prefix(profile) + f",format=yuv420p,{self._motion_filter(output)}"
             self._run(self._video_command(video, filt))
             return [self._line_motion(line) for line in output.read_text().splitlines() if line.startswith("Frame ")]
 
@@ -106,7 +115,7 @@ class FFmpegRGBProbe:
         """Decode mọi PNG đã chọn ở fixed grayscale resolution."""
         with self._sequence(frames) as (pattern, directory):
             output = directory / "blur.txt"
-            filt = self._filter_prefix(profile) + f",format=gray,blurdetect,metadata=print:file={output}"
+            filt = self._filter_prefix(profile) + f",format=gray,blurdetect,metadata=print:file={_filter_path(output)}"
             self._run(self._command(pattern, filt))
             scores = [float(match) for match in _BLUR_LINE.findall(output.read_text())]
         if len(scores) != len(frames) or any(not math.isfinite(score) for score in scores):
@@ -117,12 +126,23 @@ class FFmpegRGBProbe:
         """Đo median local translation của từng cặp frame liên tiếp."""
         with self._sequence(frames) as (pattern, directory):
             output = directory / "motion.trf"
-            filt = self._filter_prefix(profile) + f",format=yuv420p,vidstabdetect=result={output}"
+            filt = self._filter_prefix(profile) + f",format=yuv420p,{self._motion_filter(output)}"
             self._run(self._command(pattern, filt))
             scores = [self._line_motion(line) for line in output.read_text().splitlines() if line.startswith("Frame ")]
         if len(scores) != len(frames):
             raise FFmpegProbeError("RGB motion probe did not return every selected frame")
         return scores
+
+    def _motion_filter(self, output: Path) -> str:
+        """vidstab mới (FFmpeg 7+) mặc định ghi transforms nhị phân; parser chỉ đọc ASCII.
+
+        FFmpeg cũ không có option `fileformat` (và luôn ghi ASCII), nên chỉ thêm khi binary hỗ trợ.
+        """
+        if self._ascii_option is None:
+            help_text = self._run([self.binary, "-hide_banner", "-h", "filter=vidstabdetect"]).stdout
+            self._ascii_option = "fileformat" in help_text
+        suffix = ":fileformat=ascii" if self._ascii_option else ""
+        return f"vidstabdetect=result={_filter_path(output)}{suffix}"
 
     @staticmethod
     def _filter_prefix(profile: RGBQualityProfile) -> str:
@@ -194,7 +214,12 @@ class FFmpegRGBProbe:
         with tempfile.TemporaryDirectory(prefix="rec02_probe_") as temp_name:
             directory = Path(temp_name)
             for index, frame in enumerate(frames):
-                (directory / f"{index:06d}.png").symlink_to(frame.path.resolve())
+                link = directory / f"{index:06d}.png"
+                try:
+                    link.symlink_to(frame.path.resolve())
+                except OSError:
+                    # Windows chỉ cho tạo symlink khi có quyền (Developer Mode); chép cùng bytes thay vào.
+                    shutil.copyfile(frame.path, link)
             yield directory / "%06d.png", directory
 
     def _run(self, command: list[str]) -> subprocess.CompletedProcess[str]:

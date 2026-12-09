@@ -1,5 +1,6 @@
 """Live headroom positive/negative/error proof qua probe fixture, không cần GPU."""
 
+import os
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -126,3 +127,10 @@ def test_probe_keeps_idle_baseline_while_busy(tmp_path: Path, monkeypatch: pytes
     assert busy.vram_free_gb == 1 and busy.idle_vram_free_gb == 15
     assert busy.idle_measured_at == first.idle_measured_at
     assert capability.probe(tmp_path, idle=False).idle_measured_at is None  # chưa từng đo lúc rảnh
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows API")
+def test_windows_ram_readings_come_from_the_os() -> None:
+    """Windows không có /proc: admission vẫn cần tổng RAM và RAM còn trống thật, không phải None."""
+    total, live = capability._ram_gb(), capability._live_ram_gb()
+    assert total > 0 and live is not None and 0 < live <= total + 0.01

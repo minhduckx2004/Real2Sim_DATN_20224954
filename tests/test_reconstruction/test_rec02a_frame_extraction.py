@@ -389,3 +389,18 @@ def test_selective_decode_matches_full_decode_bytes(tmp_path: Path) -> None:
     assert [path.read_bytes() for path in picked] == [every[i].read_bytes() for i in (2, 5, 7)]
     with pytest.raises(FrameExtractionError):
         decoder.decode(video, tmp_path / "some", [5, 2])
+
+
+def test_selective_decode_accepts_long_frame_selection(tmp_path: Path) -> None:
+    """Preset chọn tới 300 frame; FFmpeg 8 từ chối chuỗi `select` dài nên mọi video thật đều FFMPEG_FAILED."""
+    video = tmp_path / "clip.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+            "-i", "testsrc2=duration=30:size=32x24:rate=10", "-c:v", "mpeg4", str(video),
+        ],
+        check=True,
+    )  # fmt: skip
+    (tmp_path / "some").mkdir()
+    picked = FFmpegFrameDecoder().decode(video, tmp_path / "some", list(range(0, 300, 2)))
+    assert len(picked) == 150

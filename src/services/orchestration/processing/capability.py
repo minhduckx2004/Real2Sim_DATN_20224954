@@ -102,7 +102,13 @@ def _live_vram_gb() -> float | None:
 def _live_ram_gb() -> float | None:
     """MemAvailable tính cả cache có thể thu hồi, không dùng MemFree/MemTotal."""
     try:
-        for line in Path("/proc/meminfo").read_text().splitlines():
+        try:
+            lines = Path("/proc/meminfo").read_text().splitlines()
+        except FileNotFoundError:
+            if os.name != "nt":
+                raise
+            return _windows_memory()[1] / 1024**3
+        for line in lines:
             if line.startswith("MemAvailable:"):
                 value = int(line.split()[1]) / 1024**2
                 if value < 0:
@@ -161,8 +167,33 @@ def _ram_gb() -> float:
                 return round(int(line.split()[1]) / 1024**2, 2)
     except OSError:
         pass
+    if os.name == "nt":
+        return round(_windows_memory()[0] / 1024**3, 2)
     pages, size = os.sysconf("SC_PHYS_PAGES"), os.sysconf("SC_PAGE_SIZE")
     return round(pages * size / 1024**3, 2)
+
+
+def _windows_memory() -> tuple[int, int]:
+    """(tổng, còn dùng được) RAM theo byte qua GlobalMemoryStatusEx; Windows không có `/proc/meminfo`."""
+    import ctypes
+
+    class _Status(ctypes.Structure):
+        _fields_ = [
+            ("length", ctypes.c_ulong),
+            ("load", ctypes.c_ulong),
+            ("total", ctypes.c_ulonglong),
+            ("available", ctypes.c_ulonglong),
+            ("total_page", ctypes.c_ulonglong),
+            ("available_page", ctypes.c_ulonglong),
+            ("total_virtual", ctypes.c_ulonglong),
+            ("available_virtual", ctypes.c_ulonglong),
+            ("available_extended", ctypes.c_ulonglong),
+        ]
+
+    status = _Status(length=ctypes.sizeof(_Status))
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):  # type: ignore[attr-defined]
+        raise OSError("GlobalMemoryStatusEx failed")
+    return status.total, status.available
 
 
 def worker_identity() -> tuple[str, str, int]:

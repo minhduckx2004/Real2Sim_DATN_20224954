@@ -306,6 +306,7 @@ def test_sampler_creation_failure_does_not_block_tool(tmp_path: Path, monkeypatc
     assert runner._run_tool(attempt, "test", [sys.executable, "-c", "print('{}')"], 5) == (0, {})
 
 
+@pytest.mark.skipif(not hasattr(os, "killpg"), reason="POSIX process group")
 def test_stop_still_terminates_group_when_leader_already_exited(monkeypatch: pytest.MonkeyPatch) -> None:
     process = Mock(pid=100, returncode=0)
     process.poll.return_value = 0
@@ -314,3 +315,29 @@ def test_stop_still_terminates_group_when_leader_already_exited(monkeypatch: pyt
     runner._stop(process)
     assert [call.args for call in kill.call_args_list] == [(100, runner.signal.SIGTERM), (100, runner.signal.SIGKILL)]
     process.wait.assert_called()
+
+
+def test_stop_without_process_groups_kills_the_tree(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows không có killpg: cancel vẫn phải dừng cả COLMAP/Brush con, không chỉ process cha."""
+    monkeypatch.delattr(runner.os, "killpg", raising=False)
+    run = Mock()
+    monkeypatch.setattr(runner.subprocess, "run", run)
+    process = Mock(pid=100, returncode=1)
+    runner._stop(process)
+    assert run.call_args.args[0] == ["taskkill", "/F", "/T", "/PID", "100"]
+    process.wait.assert_called()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows process tree")
+def test_stop_kills_grandchild_on_windows() -> None:
+    script = (
+        "import subprocess, sys, time; "
+        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
+        "print(child.pid, flush=True); "
+        "time.sleep(60)"
+    )
+    process = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE, text=True)
+    child = int(process.stdout.readline())  # type: ignore[union-attr]
+    runner._stop(process)
+    listed = subprocess.run(["tasklist", "/FI", f"PID eq {child}", "/NH"], capture_output=True, text=True).stdout
+    assert process.returncode is not None and str(child) not in listed

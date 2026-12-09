@@ -1,5 +1,6 @@
 """Durable queue fixture proof: chờ/tiếp tục/cancel giữ config và provenance."""
 
+import os
 import sqlite3
 import subprocess
 import sys
@@ -20,6 +21,7 @@ from src.services.orchestration.jobs.worker_cli import dispatch_next
 from src.services.orchestration.processing import build_job_config, job_config_reference, load_presets, preset_values
 from src.services.orchestration.processing.capability import GpuReading
 from src.services.orchestration.processing.observed import numeric_params
+from src.services.orchestration.processing.procfs import process_alive
 from src.services.orchestration.processing.telemetry import ResourceUsage
 from src.services.orchestration.projects.models import JobCreateInput
 from src.services.orchestration.projects.registry import ProjectRegistry
@@ -483,6 +485,14 @@ def test_disk_shortage_reclaims_scratch_once_per_interval_then_retries(
     monkeypatch.setattr(admission, "measure_capacity", lambda path: {**CAPACITY, "disk": 2.0})
     assert not gate(job) and len(calls) == 1
     assert resource_wait(gate.database, job).reasons == {"disk": "exceeds_machine"}
+
+
+def test_same_host_liveness_tells_running_worker_from_exited_one() -> None:
+    """Giữ chỗ của worker cùng máy chỉ bị bỏ khi tiến trình đã thoát, kể cả trên máy không có `/proc`."""
+    exited = subprocess.Popen([sys.executable, "-c", "pass"])
+    exited.wait()
+    assert process_alive(os.getpid())
+    assert not process_alive(exited.pid)
 
 
 def test_machine_idle_and_heartbeat_touch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

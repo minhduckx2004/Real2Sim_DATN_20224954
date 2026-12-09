@@ -1,6 +1,7 @@
 """Regression interruption, mocks không chạy trainer/process thật."""
 
 import io
+import os
 import signal
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from src.services.reconstruction.adapters import brush_runtime
 from src.services.reconstruction.adapters.brush_runtime import BrushRuntimeSettings, Invocation, VisualProcess
 
 
+@pytest.mark.skipif(not hasattr(os, "killpg"), reason="POSIX process group")
 def test_visual_interrupt_kills_its_separate_group(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple[int, int]] = []
 
@@ -49,3 +51,21 @@ def test_cli_restores_signal_handler_after_interrupt(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(preview_cli, "_execute", interrupt)
     assert preview_cli.main(["--request", "unused", "--store-root", "unused", "--workspace", "unused"]) == 130
     assert signal.getsignal(signal.SIGTERM) == previous
+
+
+def test_visual_kill_without_process_groups_kills_the_tree(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows không có killpg: hủy Brush phải dừng cả cây tiến trình trainer."""
+    monkeypatch.delattr(brush_runtime.os, "killpg", raising=False)
+    calls: list[list[str]] = []
+    monkeypatch.setattr(brush_runtime.subprocess, "run", lambda command, **kwargs: calls.append(command))
+    waits: list[bool] = []
+
+    class Process:
+        pid = 43210
+
+        def wait(self) -> int:
+            waits.append(True)
+            return 1
+
+    VisualProcess._kill_group(Process())  # type: ignore[arg-type]
+    assert calls == [["taskkill", "/F", "/T", "/PID", "43210"]] and waits
