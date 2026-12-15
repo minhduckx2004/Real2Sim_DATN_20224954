@@ -72,6 +72,9 @@ def convex_parts(mesh: trimesh.Trimesh, config: dict) -> list[trimesh.Trimesh]:
             threshold=float(config.get("threshold", 0.08)),
             max_convex_hull=limit,
             preprocess_resolution=int(config.get("preprocess_resolution", 30)),
+            # 50 thay cho 150 mặc định của CoACD: 6 vật Aisle_CW nhanh hơn 1,66 lần, phần đặc được phủ gần như
+            # không đổi (0,908 → 0,910), thể tích thừa tăng 1,9%. CoACD chiếm ~85% thời gian bước tách vật.
+            mcts_iterations=int(config.get("mcts_iterations", 50)),
             seed=0,
         )
         hulls = [trimesh.Trimesh(vertices, faces, process=True) for vertices, faces in parts]

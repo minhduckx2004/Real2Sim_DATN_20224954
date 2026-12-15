@@ -121,8 +121,9 @@ class MetricProposal(BaseModel):
     scale_m_per_sfm_unit: float = Field(gt=0)
     #: Độ phân tán tương đối của tỉ lệ giữa các ảnh (1,4826·MAD / trung vị).
     frame_dispersion: float = Field(ge=0)
-    #: Sai số chuẩn tương đối của trung vị = 1,2533 · độ phân tán / √số ảnh; chỉ phản ánh nhiễu giữa
-    #: các ảnh, không gồm sai lệch có hệ thống của mô hình.
+    #: Lớn hơn trong hai số: sai số chuẩn tương đối của trung vị (1,2533 · độ phân tán / √số ảnh, nhiễu
+    #: giữa các ảnh) và nửa chênh tỉ lệ giữa điểm gần và điểm xa (sai lệch có hệ thống của mô hình theo
+    #: độ sâu, xem `align_scale`).
     relative_uncertainty: float = Field(ge=0)
     frames_used: int = Field(ge=1)
     pairs_used: int = Field(ge=1)
@@ -286,7 +287,10 @@ def propose_metric(
         model_checksum=_sha256(settings.model),
         scale_m_per_sfm_unit=estimate.scale_m_per_sfm_unit,
         frame_dispersion=estimate.dispersion,
-        relative_uncertainty=_MEDIAN_STANDARD_ERROR * estimate.dispersion / math.sqrt(estimate.frames_used),
+        relative_uncertainty=max(
+            _MEDIAN_STANDARD_ERROR * estimate.dispersion / math.sqrt(estimate.frames_used),
+            estimate.depth_disagreement / 2,
+        ),
         frames_used=estimate.frames_used,
         pairs_used=estimate.pairs_used,
         floor=floor_model,

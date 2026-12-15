@@ -13,12 +13,16 @@ from __future__ import annotations
 
 import argparse
 import os
-import pwd
 import stat
 import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+
+try:
+    import pwd
+except ModuleNotFoundError:  # checkout Windows: entrypoint chỉ chạy trong image Linux; test tĩnh vẫn import được
+    pwd = None  # type: ignore[assignment]
 
 TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
 ROLES = frozenset({"editor", "reviewer"})

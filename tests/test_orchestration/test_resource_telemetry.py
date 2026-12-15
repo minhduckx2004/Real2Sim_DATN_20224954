@@ -88,8 +88,8 @@ def test_real_child_in_its_own_session_is_measured() -> None:
     finally:
         for pid in tracked:
             try:
-                os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
+                os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))  # Windows không có SIGKILL.
+            except OSError:  # Đã thoát: POSIX báo ProcessLookupError, Windows báo OSError.
                 pass
         leader.wait()
 
@@ -115,6 +115,39 @@ def test_scratch_measurement_does_not_follow_symlinks(tmp_path: Path) -> None:
     (workspace / "link").symlink_to(outside, target_is_directory=True)
     assert telemetry._scratch_gb(workspace) == 4 / 1024**3
     assert telemetry._scratch_gb(tmp_path / "missing") is None
+
+
+@pytest.mark.skipif(os.name != "nt", reason="conhost chỉ có trên Windows")
+def test_console_window_is_not_counted_as_a_child_process() -> None:
+    """Worker mở trong cửa sổ console riêng: conhost.exe không phải việc nó chạy, máy vẫn phải được coi là rảnh."""
+    from src.services.orchestration.processing.procfs import process_table, process_tree
+
+    child = subprocess.Popen(
+        [sys.executable, "-c", "print('ok', flush=True); import time; time.sleep(20)"],
+        creationflags=subprocess.CREATE_NEW_CONSOLE,  # type: ignore[attr-defined]
+        stdout=subprocess.PIPE,
+    )
+    try:
+        assert child.stdout is not None and child.stdout.readline().strip() == b"ok"
+        table = process_table()
+        assert table is not None and process_tree(table, {child.pid}) == {child.pid}
+    finally:
+        child.kill()
+        child.wait()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="junction chỉ có trên Windows")
+def test_scratch_measurement_does_not_follow_junctions(tmp_path: Path) -> None:
+    import _winapi
+
+    workspace = tmp_path / "scratch"
+    workspace.mkdir()
+    (workspace / "a.bin").write_bytes(b"1234")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "b.bin").write_bytes(b"123456789")
+    _winapi.CreateJunction(str(outside), str(workspace / "link"))
+    assert telemetry._scratch_gb(workspace) == 4 / 1024**3
 
 
 def test_sampled_peaks_duration_and_record_survive_cleanup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -244,11 +277,16 @@ def test_runner_records_local_process_outcomes(tmp_path: Path, monkeypatch: pyte
     assert usage.attempt_id == attempt.workspace.name and usage.peak_vram_gb is None
     assert usage.duration_seconds >= 0
     if case in {"timeout", "cancelled"}:
-        assert usage.exit_code is not None and usage.exit_code < 0  # Process đã dừng/reap.
+        assert _killed(usage.exit_code)  # Process đã dừng/reap.
     # Bản ghi cũng nằm trong runtime DB: đĩa của máy thuê mất khi trả máy.
     with attempt.registry.persistence.database.transaction() as tx:
         rows = tx.execute("SELECT job_id, payload FROM r2s_resource_usage").fetchall()
     assert [(row[0], telemetry.ResourceUsage.model_validate_json(row[1])) for row in rows] == [(usage.job_id, usage)]
+
+
+def _killed(code: int | None) -> bool:
+    """POSIX báo tiến trình bị kill bằng mã âm (số signal); Windows TerminateProcess trả mã khác 0."""
+    return code is not None and (code != 0 if os.name == "nt" else code < 0)
 
 
 def test_worker_interrupt_is_not_recorded_as_tool_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -259,7 +297,7 @@ def test_worker_interrupt_is_not_recorded_as_tool_failure(tmp_path: Path, monkey
     with pytest.raises(KeyboardInterrupt):
         runner._run_tool(attempt, "test", [sys.executable, "-c", "import time; time.sleep(30)"], 10)
     usage = telemetry.ResourceUsage.model_validate_json((attempt.workspace / "resource-usage.jsonl").read_text())
-    assert usage.outcome == "interrupted" and usage.exit_code is not None and usage.exit_code < 0
+    assert usage.outcome == "interrupted" and _killed(usage.exit_code)
 
 
 def test_step_inside_the_worker_is_sampled_and_never_broken_by_sampling(

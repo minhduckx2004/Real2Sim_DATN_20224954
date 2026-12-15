@@ -155,8 +155,12 @@ Giới hạn đã gặp:
   Aisle_CW tách thành 4 model (số đo ở `docs/execution/RUNTIME_POLICY.md`).
 - Artifact REC-06 nằm dưới `jobs/<job>/rec06/<sha256>/<sha256>/`, nên đường dẫn thư mục state cần ngắn (khoảng 80 ký tự
   trở xuống) nếu Windows chưa bật long paths; giới hạn mặc định là 260 ký tự.
-- Telemetry RAM theo tiến trình và việc dọn scratch của attempt khác đọc `/proc` và `fcntl`, nên trên Windows không đo
-  được RAM từng bước và scratch của attempt cũ được giữ lại.
+- Windows không có `/proc` và `fcntl`: lease attempt dùng `msvcrt.locking`, bảng tiến trình và RAM từng tiến trình đọc
+  qua Toolhelp32 và `K32GetProcessMemoryInfo`, còn "có tiến trình đứng trong thư mục" kiểm bằng cách mở thư mục xin
+  quyền DELETE (`processing/procfs.py`). Junction được coi như symlink khi dọn scratch.
+- Chạy test trên Windows: đặt thư mục `bin` của FFmpeg vào đầu `PATH`. Test tạo symlink cần Developer Mode (lỗi
+  `WinError 1314` nếu chưa bật); 5 test REC-06 cần long paths; `tests/test_packaging/test_compose_config.py` chỉ chạy
+  trên Linux.
 
 ## 4. Cài môi trường test local
 

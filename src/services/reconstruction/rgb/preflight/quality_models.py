@@ -26,8 +26,10 @@ class RGBQualityProfile(ContractModel):
 
     schema_version: SchemaVersion
     profile_id: Identifier
-    measurement_width: int = Field(gt=0)
-    measurement_height: int = Field(gt=0)
+    # vidstabdetect (đo motion) đọc ngoài ảnh khi khung nhỏ: ở 64×48 mỗi lần chạy cho số khác nhau và đôi
+    # khi FFmpeg sập; từ 128×96 trở lên kết quả lặp lại được (FFmpeg 8.1).
+    measurement_width: int = Field(ge=128)
+    measurement_height: int = Field(ge=96)
     blur_exclude_gt: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     active_transition_px_gt: float = Field(ge=0, allow_inf_nan=False)
     warn_active_ratio_lt: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)

@@ -106,6 +106,21 @@ def test_alignment_has_no_offset_term() -> None:
     assert estimate is not None and estimate.scale_m_per_sfm_unit > TRUE_SCALE * 1.2
 
 
+def test_depth_model_that_compresses_range_shows_near_far_disagreement() -> None:
+    """MoGe-2 vit-base trên Aisle_CW: độ sâu mô hình ≈ 1,81 · thật^0,75. Phân tán giữa các ảnh không thấy lỗi
+    này (mọi ảnh lệch giống nhau), nên đề xuất báo sai số quá hẹp; chênh gần/xa phải thấy nó."""
+    rng = np.random.default_rng(4)
+    compressed, exact = [], []
+    for _ in range(30):
+        depth = rng.uniform(1, 25, 200)
+        compressed.append((depth, 1.81 * (depth * TRUE_SCALE) ** 0.75))
+        exact.append((depth, depth * TRUE_SCALE * rng.normal(1.0, 0.03, 200)))
+    biased, honest = align_scale(compressed), align_scale(exact)
+    assert biased is not None and honest is not None
+    assert biased.dispersion < 0.05 and biased.depth_disagreement > 0.2
+    assert honest.depth_disagreement < 0.02
+
+
 def test_too_little_evidence_gives_no_scale() -> None:
     assert align_scale([]) is None
     assert align_scale(_pairs(MIN_FRAMES - 1, TRUE_SCALE, 0.01)) is None

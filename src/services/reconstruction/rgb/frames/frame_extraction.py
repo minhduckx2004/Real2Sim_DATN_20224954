@@ -115,7 +115,9 @@ class _ArtifactSpec:
     kind: str
 
 
-@dataclass(frozen=True)
+# Không frozen: `contextlib.contextmanager` gán `__traceback__` khi lỗi đi qua khối `with`; bản frozen biến
+# lỗi thành FrozenInstanceError và mất mã lỗi. eq=False giữ so sánh và hash theo identity như mọi exception.
+@dataclass(eq=False)
 class FrameExtractionError(ValueError):
     """Lỗi stage có mã và remediation để worker ghi lại."""
 

@@ -126,12 +126,17 @@ def sparse_samples(
 
 @dataclass(frozen=True)
 class ScaleEstimate:
-    """Tỉ lệ mét/đơn vị SfM và độ tin: độ phân tán tương đối giữa các ảnh (1,4826·MAD/trung vị)."""
+    """Tỉ lệ mét/đơn vị SfM và độ tin.
+
+    `dispersion`: độ phân tán tương đối giữa các ảnh (1,4826·MAD/trung vị). `depth_disagreement`: chênh
+    tương đối giữa tỉ lệ tính từ nửa điểm gần và nửa điểm xa của từng ảnh.
+    """
 
     scale_m_per_sfm_unit: float
     dispersion: float
     frames_used: int
     pairs_used: int
+    depth_disagreement: float = 0.0
 
 
 def align_scale(pairs: Sequence[tuple[np.ndarray, np.ndarray]]) -> ScaleEstimate | None:
@@ -140,14 +145,25 @@ def align_scale(pairs: Sequence[tuple[np.ndarray, np.ndarray]]) -> ScaleEstimate
     Lỗi tỉ lệ của mô hình độ sâu gần như chung cho cả ảnh, nên mỗi ảnh góp một phiếu (trung vị của
     nó) rồi lấy trung vị các phiếu: vài ảnh đoán hỏng không kéo lệch kết quả. Trả None khi không đủ
     ảnh có đủ cặp hợp lệ — khi đó không công bố tỉ lệ thay vì đoán.
+
+    Mô hình đúng tỉ lệ thì nửa điểm gần và nửa điểm xa cho cùng một tỉ lệ. MoGe-2 vit-base trên
+    `Aisle_CW` nén dải độ sâu (điểm < 2 m đoán sâu hơn ~50%, > 20 m nông hơn ~23%), nên kết quả phụ
+    thuộc dải độ sâu mà điểm thưa phủ; chênh gần/xa đo được lỗi hệ thống đó mà không cần ground truth.
     """
     votes: list[float] = []
+    near_votes: list[float] = []
+    far_votes: list[float] = []
     count = 0
     for depth_sfm, depth_metric in pairs:
         valid = np.isfinite(depth_sfm) & np.isfinite(depth_metric) & (depth_sfm > 0) & (depth_metric > 0)
         if int(valid.sum()) < MIN_PAIRS_PER_FRAME:
             continue
-        votes.append(float(np.median(depth_metric[valid] / depth_sfm[valid])))
+        ratio = depth_metric[valid] / depth_sfm[valid]
+        near = depth_sfm[valid] <= np.median(depth_sfm[valid])
+        votes.append(float(np.median(ratio)))
+        if near.any() and not near.all():
+            near_votes.append(float(np.median(ratio[near])))
+            far_votes.append(float(np.median(ratio[~near])))
         count += int(valid.sum())
     if len(votes) < MIN_FRAMES:
         return None
@@ -155,7 +171,14 @@ def align_scale(pairs: Sequence[tuple[np.ndarray, np.ndarray]]) -> ScaleEstimate
     if not np.isfinite(scale) or scale <= 0:
         return None
     spread = float(1.4826 * np.median(np.abs(np.array(votes) - scale)) / scale)
-    return ScaleEstimate(scale_m_per_sfm_unit=scale, dispersion=spread, frames_used=len(votes), pairs_used=count)
+    disagreement = abs(float(np.median(near_votes)) - float(np.median(far_votes))) / scale if near_votes else 0.0
+    return ScaleEstimate(
+        scale_m_per_sfm_unit=scale,
+        dispersion=spread,
+        frames_used=len(votes),
+        pairs_used=count,
+        depth_disagreement=disagreement,
+    )
 
 
 @dataclass(frozen=True)

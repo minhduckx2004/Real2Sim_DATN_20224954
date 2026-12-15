@@ -404,9 +404,14 @@ def test_holdout_publishes_inventory_and_quality(tmp_path: Path) -> None:
 
 
 def test_holdout_scores_lpips_when_runtime_is_configured(tmp_path: Path) -> None:
-    fake = tmp_path / "fake-python"
-    fake.write_text('#!/bin/sh\necho \'{"net": "vgg", "count": 1, "lpips": 0.25}\'\n')
-    fake.chmod(0o755)
+    report = '{"net": "vgg", "count": 1, "lpips": 0.25}'
+    if os.name == "nt":  # Windows không chạy được script `#!/bin/sh`; file .cmd chạy trực tiếp qua CreateProcess.
+        fake = tmp_path / "fake-python.cmd"
+        fake.write_text(f"@echo {report}\n")
+    else:
+        fake = tmp_path / "fake-python"
+        fake.write_text(f"#!/bin/sh\necho '{report}'\n")
+        fake.chmod(0o755)
     process = HoldoutBrush()
     process.settings = process.settings.model_copy(update={"lpips_python": fake})
     service, request = holdout_adapter(tmp_path, process)

@@ -32,11 +32,13 @@ def _pcd(points: np.ndarray) -> bytes:
 
 def test_scans_land_where_their_poses_put_them() -> None:
     """Cùng một điểm ngoài đời, nhìn từ hai vị trí cảm biến khác nhau, phải trùng nhau sau khi ghép."""
-    landmark = np.array([[4.0, 2.0, 1.0]])
+    # Điểm mốc ở giữa một ô voxel 5 cm: đặt đúng trên biên ô thì sai số làm tròn 1e-16 của phép xoay (khác nhau
+    # theo BLAS từng máy) có thể đẩy hai lần quan sát sang hai ô kề nhau.
+    landmark = np.array([[4.025, 2.025, 1.025]])
     first = ScanPose(0.0, (0.0, 0.0, 0.0), IDENTITY)
-    # Cảm biến ở (4, 0, 0), quay 90°: trong hệ cảm biến điểm mốc nằm ở (2, 0, 1).
+    # Cảm biến ở (4, 0, 0), quay 90°: trong hệ cảm biến điểm mốc nằm ở (2,025; −0,025; 1,025).
     second = ScanPose(0.1, (4.0, 0.0, 0.0), QUARTER_TURN)
-    seen_from_second = np.array([[2.0, 0.0, 1.0]])
+    seen_from_second = np.array([[2.025, -0.025, 1.025]])
     cloud, stats = fuse_scans([(landmark, first), (seen_from_second, second)], FusionConfig())
     assert stats.scan_count == 2 and stats.point_count == 1  # hai lần quan sát gộp về một điểm
     assert np.allclose(cloud[0], landmark[0], atol=1e-6)

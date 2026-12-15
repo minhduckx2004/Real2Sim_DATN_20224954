@@ -35,8 +35,8 @@ def _profile() -> RGBQualityProfile:
     payload: dict[str, object] = dict(
         schema_version="1.0",
         profile_id="test.prepare_v1",
-        measurement_width=32,
-        measurement_height=24,
+        measurement_width=128,  # nhỏ nhất mà vidstabdetect cho số đo lặp lại được
+        measurement_height=96,
         blur_exclude_gt=None,
         active_transition_px_gt=0.0,
         warn_active_ratio_lt=None,

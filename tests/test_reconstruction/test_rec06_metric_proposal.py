@@ -18,7 +18,7 @@ from src.services.reconstruction.metric_proposal import (
     proposal_uri,
     propose_metric,
 )
-from src.services.reconstruction.rgb.canonical.auto_scale import FrameSamples
+from src.services.reconstruction.rgb.canonical.auto_scale import FrameSamples, ScaleEstimate
 from src.services.reconstruction.rgb.canonical.metric import MetricCanonicalizer, MetricDependencies
 from tests.test_reconstruction.test_rec06_user_metric_port import JOB, _world
 
@@ -112,6 +112,20 @@ def test_proposal_is_estimated_bound_to_visual_and_idempotent(tmp_path: Path, mo
     assert segment.distance_m == pytest.approx(expected) and segment.distance_m > 0.5
     # Gọi lại: trả đúng artifact đã có, không chạy lại mô hình.
     assert propose_metric(*arguments) == reference and len(calls) == 1
+
+
+def test_uncertainty_covers_depth_dependent_bias_not_only_frame_noise(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Aisle_CW, MoGe-2 vit-base: sai số chuẩn 3,6% nhưng lệch thật 9,6%; chênh gần/xa 26% phải nới sai số báo ra."""
+    arguments, _, locate, visual, *_ = _setup(tmp_path, monkeypatch)
+    estimate = ScaleEstimate(
+        scale_m_per_sfm_unit=TRUE_SCALE, dispersion=0.01, frames_used=3, pairs_used=540, depth_disagreement=0.26
+    )
+    monkeypatch.setattr(metric_proposal, "align_scale", lambda pairs: estimate)
+    propose_metric(*arguments)
+    proposal = load_proposal(JOB, visual.reference, locate)
+    assert proposal is not None and proposal.relative_uncertainty == pytest.approx(0.13)
 
 
 def test_no_runtime_no_evidence_or_runtime_error_publish_nothing(

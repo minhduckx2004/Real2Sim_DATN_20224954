@@ -7,7 +7,7 @@ Ba mức, đều giữ file chẩn đoán:
 - `reclaim_worker_scratch`: đĩa thiếu — scratch của attempt không còn ai dùng ở mọi job.
 
 Quyền xoá attempt của người khác chỉ đến từ bằng chứng nó không còn chạy: lease
-(`flock` trên `attempt.lock`, tự nhả khi tiến trình chết) và không tiến trình nào đứng
+(`flock`, trên Windows `msvcrt.locking`, trên `attempt.lock`, tự nhả khi tiến trình chết) và không tiến trình nào đứng
 trong thư mục. Tuổi thư mục hoặc trạng thái job không cấp quyền xoá.
 """
 
@@ -15,6 +15,10 @@ try:
     import fcntl
 except ImportError:
     fcntl = None  # type: ignore[assignment]
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None  # type: ignore[assignment]
 import logging
 import os
 import re
@@ -23,8 +27,9 @@ from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import IO
 
-from src.services.orchestration.processing.procfs import any_process_inside
+from src.services.orchestration.processing.procfs import any_process_inside, is_link
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +86,7 @@ def _validate_workspace(workspace: Path, worker_root: Path, artifact_root: Path)
     current = root
     for part in relative.parts:
         current = current / part
-        if current.is_symlink():
+        if is_link(current):
             raise ValueError("Workspace đi qua symlink")
     artifacts = artifact_root.expanduser().resolve()
     if current.is_relative_to(artifacts) or artifacts.is_relative_to(current):
@@ -115,8 +120,12 @@ def cleanup_attempt_workspace(workspace: Path, *, worker_root: Path, artifact_ro
         errors += 1
         logger.warning("Không dọn được scratch cause=%s", type(error).__name__)
 
-    for directory, _, filenames in os.walk(candidate, topdown=False, followlinks=False, onerror=on_error):
+    # Đi từ trên xuống để cắt nhánh junction (os.walk không coi junction là link), xoá thư mục rỗng sau cùng.
+    directories: list[Path] = []
+    for directory, subdirectories, filenames in os.walk(candidate, onerror=on_error):
         parent = Path(directory)
+        subdirectories[:] = [name for name in subdirectories if not is_link(parent / name)]
+        directories.append(parent)
         for name in filenames:
             path = parent / name
             try:
@@ -126,11 +135,16 @@ def cleanup_attempt_workspace(workspace: Path, *, worker_root: Path, artifact_ro
                 path.unlink()
             except FileNotFoundError:
                 continue  # Retry/concurrent cleanup đã xử lý file này.
+            except PermissionError as error:
+                if path != candidate / LEASE_NAME:
+                    on_error(error)
+                # Windows không xoá được file đang mở: runner dọn khi còn giữ lease; lần dọn sau xoá nốt.
             except OSError as error:
                 on_error(error)
             else:
                 removed += 1
                 size += count
+    for parent in reversed(directories):
         try:
             if not any(parent.iterdir()):
                 parent.rmdir()
@@ -141,37 +155,51 @@ def cleanup_attempt_workspace(workspace: Path, *, worker_root: Path, artifact_ro
     return CleanupResult(files_removed=removed, bytes_removed=size, errors=errors)
 
 
+def _lock(handle: IO[str]) -> None:
+    """Khoá độc quyền, không chờ; OSError khi tiến trình khác đang giữ.
+
+    Windows không có `flock`: khoá byte đầu của file bằng `msvcrt.locking`, cũng do hệ điều hành nhả
+    khi tiến trình chết.
+    """
+    if fcntl is not None:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    elif msvcrt is not None:
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+
+
+def _unlock(handle: IO[str]) -> None:
+    if fcntl is not None:
+        fcntl.flock(handle, fcntl.LOCK_UN)
+    elif msvcrt is not None:
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 @contextmanager
 def attempt_lease(workspace: Path) -> Iterator[None]:
     """Giữ lease của attempt suốt thời gian runner chạy trong workspace.
 
-    `flock` gắn với file đang mở nên tự nhả khi worker thoát hoặc bị kill; không cần
+    Khoá gắn với file đang mở nên tự nhả khi worker thoát hoặc bị kill; không cần
     dọn lease mồ côi. File lease là scratch: cleanup của chính attempt xoá được nó.
     """
     with (workspace / LEASE_NAME).open("a") as handle:
-        if fcntl is not None:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        _lock(handle)
         try:
             yield
         finally:
-            if fcntl is not None:
-                fcntl.flock(handle, fcntl.LOCK_UN)
+            _unlock(handle)
 
 
 def attempt_in_use(workspace: Path) -> bool:
     """True khi còn bằng chứng attempt đang chạy, hoặc khi không kiểm được (thiên về giữ lại)."""
     lease = workspace / LEASE_NAME
-    if lease.is_file() and not lease.is_symlink():
+    if lease.is_file() and not is_link(lease):
         try:
             with lease.open("a") as handle:
-                try:
-                    if fcntl is not None:
-                        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except BlockingIOError:
-                    return True
-                if fcntl is not None:
-                    fcntl.flock(handle, fcntl.LOCK_UN)
-        except OSError:
+                _lock(handle)
+                _unlock(handle)
+        except OSError:  # gồm BlockingIOError của flock: tiến trình khác đang giữ lease
             return True
     inside = any_process_inside(workspace)
     return inside is None or inside
@@ -182,7 +210,7 @@ def job_attempts(job_root: Path) -> list[Path]:
         return sorted(
             child
             for child in job_root.iterdir()
-            if _ATTEMPT_NAME.fullmatch(child.name) and child.is_dir() and not child.is_symlink()
+            if _ATTEMPT_NAME.fullmatch(child.name) and child.is_dir() and not is_link(child)
         )
     except OSError:
         return []
@@ -207,7 +235,7 @@ def job_root(job_id: str, worker_root: Path) -> Path | None:
     """Thư mục của job ngay dưới worker root; None khi tên/đường dẫn không an toàn."""
     root = _resolved_root(worker_root)
     candidate = root / job_id
-    if Path(job_id).name != job_id or candidate.parent != root or candidate.is_symlink() or not candidate.is_dir():
+    if Path(job_id).name != job_id or candidate.parent != root or is_link(candidate) or not candidate.is_dir():
         return None
     return candidate
 
@@ -227,9 +255,14 @@ def cleanup_finished_job(job_id: str, *, worker_root: Path, artifact_root: Path)
         return CleanupResult()
     total = _cleanup_idle_attempts(job_root, worker_root, artifact_root)
     resume = job_root / RESUME_NAME
-    if resume.is_dir() and not resume.is_symlink():
-        size = sum(path.stat().st_size for path in resume.rglob("*") if path.is_file() and not path.is_symlink())
-        count = sum(1 for path in resume.rglob("*") if path.is_file() and not path.is_symlink())
+    if resume.is_dir() and not is_link(resume):
+        files: list[Path] = []
+        for directory, subdirectories, filenames in os.walk(resume):
+            parent = Path(directory)
+            subdirectories[:] = [name for name in subdirectories if not is_link(parent / name)]  # junction
+            files += [parent / name for name in filenames if not (parent / name).is_symlink()]
+        size = sum(path.stat().st_size for path in files)
+        count = len(files)
         failures: list[OSError] = []
         shutil.rmtree(resume, onexc=lambda function, path, error: failures.append(error))
         if failures:
@@ -250,7 +283,7 @@ def reclaim_worker_scratch(*, worker_root: Path, artifact_root: Path, protected_
     root = _resolved_root(worker_root)
     total = CleanupResult()
     try:
-        jobs = sorted(child for child in root.iterdir() if child.is_dir() and not child.is_symlink())
+        jobs = sorted(child for child in root.iterdir() if child.is_dir() and not is_link(child))
     except OSError as error:
         logger.warning("Không liệt kê được worker root cause=%s", type(error).__name__)
         return CleanupResult(errors=1)

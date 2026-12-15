@@ -1,8 +1,10 @@
 """REC-02A frame inventory, privacy boundary và FFmpeg smoke."""
 
+import contextlib
 import hashlib
 import json
 import subprocess
+from collections.abc import Iterator
 from dataclasses import asdict
 from pathlib import Path
 
@@ -30,6 +32,7 @@ from src.services.reconstruction.rgb.preflight.privacy import (
     PrivacyReviewRequest,
     RGBPrivacyGate,
 )
+from src.services.reconstruction.rgb.preflight.quality import RGBValidationError
 from src.services.reconstruction.rgb.preflight.quality_models import (
     RGBFrameQuality,
     RGBMotionDiagnostics,
@@ -41,6 +44,19 @@ ROOT = Path(__file__).parents[2]
 
 def _sha(data: bytes) -> str:
     return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+@pytest.mark.parametrize("error_type", [FrameExtractionError, RGBValidationError])
+def test_stage_error_keeps_its_code_through_a_with_block(error_type: type[ValueError]) -> None:
+    """Worker bọc bước chạy trong `with` (đo tài nguyên, thư mục tạm): lỗi phải ra nguyên mã để báo người dùng."""
+
+    @contextlib.contextmanager
+    def measured() -> Iterator[None]:
+        yield
+
+    with pytest.raises(error_type) as caught, measured():
+        raise error_type("FRAME_IO_FAILED", "RGB frame artifact I/O failed", "Check storage")
+    assert caught.value.code == "FRAME_IO_FAILED" and caught.value.to_execution_error().error_code == "FRAME_IO_FAILED"
 
 
 def _manifest(paths: tuple[Path, ...], media_type: str) -> InputManifest:

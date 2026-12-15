@@ -145,6 +145,11 @@ so sánh), và **thêm đề xuất mặt sàn tự động** (ngoài phạm vi 
   0,80–2,06 (độ phân tán 38%), nên sai số chuẩn của trung vị với 50 ảnh vào khoảng ±7%: kết quả −0,2% nằm trong
   khoảng đó chứ không chứng minh độ chính xác 0,2%. Ba điểm sàn đề xuất lệch mặt sàn LiDAR −0,12 … +0,06 m.
   Một scene, một mô hình: chưa đủ để nêu sai số chung. 94 giây cho 50 ảnh, 1,6 GB VRAM.
+- Sai số báo ra (`relative_uncertainty`) = số lớn hơn giữa sai số chuẩn của trung vị và nửa chênh tỉ lệ giữa nửa
+  điểm gần và nửa điểm xa của từng ảnh. Lý do (laptop RTX 3050, `Aisle_CW` 273 frame, so với GT chỉ để chấm):
+  MoGe-2 vit-base nén dải độ sâu, độ sâu mô hình ≈ 1,81 · thật^0,75 (điểm < 2 m sâu hơn ~50%, > 20 m nông hơn
+  ~23%). Mọi ảnh lệch giống nhau nên sai số chuẩn chỉ 3,6% trong khi lệch thật +9,6%; chênh gần/xa 26% thấy được
+  lỗi này mà không cần GT. Cùng video, vit-large lệch +1,2% (60 ảnh), chênh gần/xa 17%, 2,9 GB VRAM.
 
 ## Follow-Up
 

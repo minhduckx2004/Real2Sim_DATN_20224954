@@ -1,5 +1,6 @@
 """Fixture proof cho cleanup boundary; không thay GPU/browser/runtime acceptance."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -105,6 +106,36 @@ def test_cleanup_does_not_follow_nested_symlink(tmp_path: Path) -> None:
     (workspace / "linked").symlink_to(outside, target_is_directory=True)
     (workspace / "model.bin").symlink_to(outside / "model.bin")
     cleanup_attempt_workspace(workspace, worker_root=tmp_path / "workers", artifact_root=tmp_path / "artifacts")
+    assert (outside / "model.bin").read_bytes() == b"keep"
+
+
+def test_cleanup_inside_own_lease_is_not_an_error(tmp_path: Path) -> None:
+    """Runner dọn scratch khi còn giữ lease; Windows không xoá được file đang mở, đó không phải lỗi dọn."""
+    workspace = _workspace(tmp_path)
+    with attempt_lease(workspace):
+        result = cleanup_attempt_workspace(
+            workspace, worker_root=tmp_path / "workers", artifact_root=tmp_path / "artifacts"
+        )
+    assert result.errors == 0 and result.files_removed >= 1
+    assert not (workspace / "rec" / "database.db").exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="junction chỉ có trên Windows")
+def test_cleanup_does_not_follow_junction(tmp_path: Path) -> None:
+    """Junction tạo được không cần quyền admin và `os.walk(followlinks=False)` vẫn đi vào nó."""
+    import _winapi
+
+    workspace = _workspace(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "model.bin").write_bytes(b"keep")
+    _winapi.CreateJunction(str(outside), str(workspace / "linked"))
+    attempt = workspace.parent / ("finalize-" + "c" * 32)
+    _winapi.CreateJunction(str(outside), str(attempt))
+    roots = {"worker_root": tmp_path / "workers", "artifact_root": tmp_path / "artifacts"}
+    assert cleanup_attempt_workspace(workspace, **roots).files_removed == 1  # chỉ database.db
+    with pytest.raises(ValueError):
+        cleanup_attempt_workspace(attempt, **roots)
     assert (outside / "model.bin").read_bytes() == b"keep"
 
 
@@ -284,12 +315,16 @@ def test_lease_marks_attempt_in_use_until_runner_leaves(tmp_path: Path) -> None:
         assert attempt_in_use(workspace)
     assert not attempt_in_use(workspace)
     # Lease của tiến trình đã chết tự nhả; tiến trình đứng trong workspace (như Brush) cũng là "đang dùng".
+    lock = (
+        "import msvcrt; h.seek(0); msvcrt.locking(h.fileno(), msvcrt.LK_LOCK, 1)"
+        if os.name == "nt"
+        else "import fcntl; fcntl.flock(h, fcntl.LOCK_EX)"
+    )
     holder = subprocess.Popen(
         [
             sys.executable,
             "-c",
-            "import fcntl,sys,time; h=open(sys.argv[1],'a'); fcntl.flock(h, fcntl.LOCK_EX); print('ok', flush=True);"
-            " time.sleep(60)",
+            f"import sys,time; h=open(sys.argv[1],'a'); {lock}; print('ok', flush=True); time.sleep(60)",
             str(workspace / "attempt.lock"),
         ],
         stdout=subprocess.PIPE,
@@ -301,8 +336,14 @@ def test_lease_marks_attempt_in_use_until_runner_leaves(tmp_path: Path) -> None:
         holder.kill()
         holder.wait()
     assert not attempt_in_use(workspace)
-    inside = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], cwd=workspace / "rec")
+    inside = subprocess.Popen(
+        [sys.executable, "-c", "import time; print('ok', flush=True); time.sleep(60)"],
+        cwd=workspace / "rec",
+        stdout=subprocess.PIPE,
+    )
     try:
+        # Windows: tiến trình con mở thư mục làm việc khi khởi động, sau khi Popen đã trả về.
+        assert inside.stdout is not None and inside.stdout.readline().strip() == b"ok"
         assert attempt_in_use(workspace)
     finally:
         inside.kill()
@@ -346,6 +387,21 @@ def test_resume_symlink_is_not_followed(tmp_path: Path) -> None:
     (root / "resume").symlink_to(outside, target_is_directory=True)
     cleanup_finished_job("job-a", worker_root=tmp_path / "workers", artifact_root=tmp_path / "artifacts")
     assert (outside / "keep.bin").read_bytes() == b"keep"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="junction chỉ có trên Windows")
+def test_resume_junction_is_neither_counted_nor_followed(tmp_path: Path) -> None:
+    import _winapi
+
+    _, _, resume = _job_with_history(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.bin").write_bytes(b"x" * 1000)
+    _winapi.CreateJunction(str(outside), str(resume / "linked"))
+    roots = {"worker_root": tmp_path / "workers", "artifact_root": tmp_path / "artifacts"}
+    result = cleanup_finished_job("job-a", **roots)
+    assert not resume.exists() and (outside / "keep.bin").stat().st_size == 1000
+    assert result.bytes_removed == len(b"old scratch") + len(b"sparse") + len(b"active")
 
 
 def test_disk_pressure_reclaims_only_unused_attempts_and_never_resume(tmp_path: Path) -> None:

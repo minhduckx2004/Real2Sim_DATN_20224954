@@ -28,7 +28,7 @@ from src.services.orchestration.processing.capability import (
     measure_live_headroom,
     ram_available_gb,
 )
-from src.services.orchestration.processing.procfs import PROC_ROOT, process_table, process_tree, resident_gb
+from src.services.orchestration.processing.procfs import PROC_ROOT, is_link, process_table, process_tree, resident_gb
 
 Outcome = Literal["completed", "failed", "cancelled", "timeout", "interrupted"]
 
@@ -142,7 +142,8 @@ def _scratch_gb(workspace: Path) -> float | None:
     """Dung lượng file thường trong workspace; không follow symlink, không tính resume/cache."""
     errors: list[OSError] = []
     total = 0
-    for parent, _, names in os.walk(workspace, followlinks=False, onerror=errors.append):
+    for parent, directories, names in os.walk(workspace, followlinks=False, onerror=errors.append):
+        directories[:] = [name for name in directories if not is_link(Path(parent) / name)]  # junction
         for name in names:
             try:
                 info = (Path(parent) / name).stat(follow_symlinks=False)

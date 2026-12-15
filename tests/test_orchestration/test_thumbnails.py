@@ -16,8 +16,10 @@ pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="cần ff
 
 def _frame(tmp_path: Path) -> tuple[ProductArtifactRef, Path]:
     source = tmp_path / "000000.png"
+    # Có nhiễu như ảnh camera thật: `testsrc` trơn nén PNG còn ~6 KB, nhỏ hơn cả JPEG thu nhỏ (FFmpeg 8).
+    pattern = "testsrc=size=1280x720,noise=alls=20:allf=t"
     subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=1280x720", "-frames:v", "1", str(source)],
+        ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", pattern, "-frames:v", "1", str(source)],
         check=True,
     )
     reference = ProductArtifactRef(

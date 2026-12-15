@@ -1,8 +1,11 @@
 """Publish REC-01 vào đúng một TorWIC dataset store đã được sắp xếp."""
 
 import json
+import os
 import shutil
+import stat
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -71,6 +74,14 @@ def _dataset_record(manifest: prep.TorwicPreparationManifest) -> dict:
     }
     record["dataset_manifest_checksum"] = canonical_content_checksum(record, "dataset_manifest_checksum")
     return record
+
+
+def _remove_read_only(function: Callable[[str], None], path: str, error: BaseException) -> None:
+    """Windows không xoá được file chỉ-đọc; `copy2` chép cả quyền chỉ-đọc của frame raw đã dedupe vào stage."""
+    if not isinstance(error, PermissionError):
+        raise error
+    os.chmod(path, stat.S_IWRITE)  # bản copy riêng của stage, không phải hardlink tới raw
+    function(path)
 
 
 class CanonicalDatasetPreparer:
@@ -232,7 +243,7 @@ class CanonicalDatasetPreparer:
                 self.config.ds_root,
             )
         finally:
-            shutil.rmtree(stage)
+            shutil.rmtree(stage, onexc=_remove_read_only)
 
 
 def _legacy_manifest_matches(path: Path, expected: prep.TorwicPreparationManifest) -> bool:

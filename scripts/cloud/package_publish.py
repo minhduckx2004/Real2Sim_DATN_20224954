@@ -572,7 +572,8 @@ def validate_staged_package(root: Path) -> StagedPackage:
     if not database.is_file() or not metadata_path.is_file():
         raise PackagePublishError("package must contain data/studio_local/runtime.db and DATA_PACKAGE.json")
     metadata = _read_json_object(metadata_path.read_text(encoding="utf-8"), "DATA_PACKAGE.json")
-    with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as connection:
+    # closing(): `with connection` chỉ commit, không đóng; Windows không xoá được thư mục tạm còn file DB đang mở.
+    with contextlib.closing(sqlite3.connect(f"file:{database}?mode=ro", uri=True)) as connection:
         integrity = connection.execute("PRAGMA integrity_check").fetchone()
         if not integrity or integrity[0] != "ok":
             raise PackagePublishError("runtime.db failed SQLite integrity_check")
@@ -681,7 +682,7 @@ def _target_counts_without_migration(database_url: str) -> dict[str, int]:
         if not path.exists():
             return {table: 0 for table in TARGET_EMPTY_TABLES}
         try:
-            with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as connection:
+            with contextlib.closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as connection:
                 tables = _sqlite_tables(connection)
                 return {
                     table: int(connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])

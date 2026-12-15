@@ -98,7 +98,12 @@ def encode(frames: list[Path], fps: float, out: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="torwic_demo_") as directory:
         # Đánh số lại liên tục: image2 demuxer cần dãy không đứt, và video ghép nối hai dãy cùng tên file.
         for index, frame in enumerate(frames):
-            (Path(directory) / f"{index:06d}.png").symlink_to(frame.resolve())
+            link = Path(directory) / f"{index:06d}.png"
+            try:
+                link.symlink_to(frame.resolve())
+            except OSError:
+                # Windows chỉ cho tạo symlink khi có quyền (Developer Mode); chép cùng bytes thay vào.
+                shutil.copyfile(frame, link)
         subprocess.run(
             [
                 shutil.which("ffmpeg") or "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",

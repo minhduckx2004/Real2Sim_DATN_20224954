@@ -84,6 +84,7 @@ def test_in_place_write_to_a_shared_frame_fails_and_raw_survives(tmp_path: Path)
     validate_manifest_offline(root / _MANIFEST, root, root)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows từ chối rename đè file chỉ-đọc nên không tách được liên kết")
 def test_replacing_a_shared_frame_detaches_it_and_the_store_is_rejected(tmp_path: Path) -> None:
     """Thay file bằng rename chỉ tách liên kết: raw nguyên vẹn, còn store lệch manifest thì bị từ chối."""
     root, config = _prepared_store(tmp_path)

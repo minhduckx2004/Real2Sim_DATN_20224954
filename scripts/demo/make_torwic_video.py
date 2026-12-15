@@ -51,7 +51,12 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="torwic_video_") as directory:
         # Đánh số lại liên tục để image2 demuxer không bỏ frame khi đoạn không bắt đầu từ 0.
         for index, frame in enumerate(selected):
-            (Path(directory) / f"{index:06d}.png").symlink_to(frame.resolve())
+            link = Path(directory) / f"{index:06d}.png"
+            try:
+                link.symlink_to(frame.resolve())
+            except OSError:
+                # Windows chỉ cho tạo symlink khi có quyền (Developer Mode); chép cùng bytes thay vào.
+                shutil.copyfile(frame, link)
         subprocess.run(
             [
                 shutil.which("ffmpeg") or "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
